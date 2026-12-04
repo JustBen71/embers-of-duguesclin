@@ -1,0 +1,133 @@
+{
+  "classes": {
+    "moveSpeed": 4,
+    "list": {
+      "warrior": {
+        "name": "Guerrier",
+        "base": { "hp": 120, "att": 10, "def": 6 },
+        "growth": { "hp": 12, "att": 1, "def": 0.5 },
+        "basic": { "kind": "melee", "range": 1.5, "mult": 1, "cooldown": 0.6 },
+        "skills": [
+          { "id": "power_strike", "name": "Coup puissant", "kind": "arc", "arcDeg": 90, "range": 1.5, "mult": 2, "cooldown": 6, "level": 1 },
+          { "id": "war_cry", "name": "Cri de guerre", "kind": "buff_group", "damageTakenMult": 0.7, "duration": 5, "cooldown": 15, "level": 5 }
+        ]
+      },
+      "mage": {
+        "name": "Mage",
+        "base": { "hp": 70, "att": 14, "def": 2 },
+        "growth": { "hp": 6, "att": 1.5, "def": 0.25 },
+        "basic": { "kind": "projectile", "range": 7, "mult": 0.9, "cooldown": 0.8 },
+        "skills": [
+          { "id": "fireball", "name": "Boule de feu", "kind": "explosion", "radius": 2, "range": 7, "mult": 1.8, "cooldown": 5, "level": 1 },
+          { "id": "arcane_shield", "name": "Bouclier arcanique", "kind": "shield", "absorbPctMaxHp": 0.25, "duration": 6, "cooldown": 14, "level": 5 }
+        ]
+      },
+      "archer": {
+        "name": "Archer",
+        "base": { "hp": 90, "att": 12, "def": 3 },
+        "growth": { "hp": 9, "att": 1.25, "def": 0.35 },
+        "basic": { "kind": "projectile", "range": 8, "mult": 0.9, "cooldown": 0.7 },
+        "skills": [
+          { "id": "precise_shot", "name": "Tir précis", "kind": "piercing", "targets": 1, "range": 8, "mult": 2, "cooldown": 4, "level": 1 },
+          { "id": "arrow_rain", "name": "Pluie de flèches", "kind": "rain", "impacts": 3, "interval": 1, "radius": 3, "range": 8, "mult": 1.2, "cooldown": 12, "level": 5 }
+        ]
+      }
+    }
+  },
+  "enemies": {
+    "aggroRange": 10,
+    "list": {
+      "melee": { "hp": 40, "att": 12, "def": 3, "range": 1.2, "cooldown": 1.2, "xp": 15, "gold": 5, "names": { "green": "Loup", "ember": "Brûlegriffe" } },
+      "ranged": { "hp": 30, "att": 10, "def": 1, "range": 6, "keepDistance": [4, 6], "cooldown": 2, "xp": 20, "gold": 7, "names": { "green": "Gobelin lanceur", "ember": "Archer cendré" } },
+      "support": { "hp": 35, "att": 6, "def": 2, "range": 5, "cooldown": 3, "healPct": 0.15, "xp": 25, "gold": 10, "names": { "green": "Chaman", "ember": "Prêtre des cendres" } }
+    },
+    "rooms": [
+      { "melee": 4, "ranged": 2, "support": 0 },
+      { "melee": 4, "ranged": 3, "support": 1 },
+      { "melee": 4, "ranged": 4, "support": 2 },
+      { "melee": 5, "ranged": 4, "support": 3 }
+    ]
+  },
+  "bosses": {
+    "spider": {
+      "name": "Araignée géante", "hp": 500, "att": 18, "def": 5, "xp": 150, "gold": 100,
+      "attacks": [
+        { "id": "leap", "mult": 1.2, "interval": 6, "telegraph": 1 },
+        { "id": "web", "mult": 0.5, "interval": 4, "slowPct": 0.5, "slowDuration": 2 },
+        { "id": "spawn", "interval": 15, "count": 2, "enemy": "melee" }
+      ]
+    },
+    "guardian": {
+      "name": "Gardien des Braises", "hp": 800, "att": 25, "def": 8, "xp": 300, "gold": 200,
+      "hpMultByPlayers": { "1": 1, "2": 1.5, "3": 2, "4": 2.5 },
+      "phase2Below": 0.5, "phase2SpeedMult": 1.3,
+      "phases": {
+        "1": [
+          { "id": "charge", "mult": 1, "interval": 5 },
+          { "id": "ember_volley", "mult": 0.6, "interval": 4, "projectiles": 3 }
+        ],
+        "2": [
+          { "id": "charge", "mult": 1, "interval": 4 },
+          { "id": "fire_nova", "mult": 1.5, "interval": 8, "telegraph": 1.5 },
+          { "id": "summon", "interval": 15, "count": 2, "enemy": "melee" }
+        ]
+      }
+    }
+  },
+  "dungeon": {
+    "tilePx": 64,
+    "steps": [
+      { "index": 0, "kind": "room", "zone": "green", "w": 40, "h": 30, "room": 1 },
+      { "index": 1, "kind": "room", "zone": "green", "w": 40, "h": 30, "room": 2 },
+      { "index": 2, "kind": "boss", "zone": "green", "w": 24, "h": 18, "boss": "spider" },
+      { "index": 3, "kind": "upgrade" },
+      { "index": 4, "kind": "room", "zone": "ember", "w": 40, "h": 30, "room": 3 },
+      { "index": 5, "kind": "room", "zone": "ember", "w": 40, "h": 30, "room": 4 },
+      { "index": 6, "kind": "boss", "zone": "ember", "w": 24, "h": 18, "boss": "guardian" }
+    ],
+    "roomFactorPerRoom": 0.3,
+    "obstacles": { "min": 8, "max": 16 },
+    "downedReturnHpPct": 0.5
+  },
+  "upgrades": {
+    "choiceSec": 20,
+    "list": {
+      "warrior": [
+        { "id": "rempart", "name": "Rempart", "kind": "defense", "maxHpMult": 1.25 },
+        { "id": "fureur", "name": "Fureur", "kind": "cadence", "skill": "power_strike", "cooldown": 4 },
+        { "id": "tourbillon", "name": "Tourbillon", "kind": "zone", "skill": "power_strike", "arcDeg": 180 }
+      ],
+      "mage": [
+        { "id": "robe_renforcee", "name": "Robe renforcée", "kind": "defense", "maxHpMult": 1.3 },
+        { "id": "concentration", "name": "Concentration", "kind": "cadence", "skill": "fireball", "cooldown": 3.5 },
+        { "id": "brasier", "name": "Brasier", "kind": "zone", "skill": "fireball", "radius": 3 }
+      ],
+      "archer": [
+        { "id": "pas_leger", "name": "Pas léger", "kind": "mobility", "speedMult": 1.2 },
+        { "id": "tir_rapide", "name": "Tir rapide", "kind": "cadence", "skill": "basic", "cooldown": 0.5 },
+        { "id": "fleche_percante", "name": "Flèche perçante", "kind": "zone", "skill": "precise_shot", "targets": "line" }
+      ]
+    }
+  },
+  "loot": {
+    "perRoom": 2, "perGuardian": 3, "guardianMinRarity": "rare",
+    "typeWeights": { "weapon": 0.35, "armor": 0.35, "consumable": 0.3 },
+    "consumables": ["potion_heal", "elixir_strength"],
+    "rarity": {
+      "room": { "common": 0.6, "rare": 0.28, "epic": 0.1, "legendary": 0.02 },
+      "guardian": { "common": 0.3, "rare": 0.4, "epic": 0.22, "legendary": 0.08 }
+    },
+    "inventorySlots": 30,
+    "sellRatio": 0.4
+  },
+  "progression": { "maxLevel": 20, "xpPerLevelSq": 100, "roomClearXp": 50, "skill2Level": 5 },
+  "score": { "perKill": 10, "perStep": 100, "guardianBonus": 500, "perSecondPenalty": 0.5 },
+  "balance": {
+    "multiplicateurDegats": 1.0,
+    "multiplicateurXP": 1.0,
+    "multiplicateurButinRare": 1.0,
+    "multiplicateurPVEnnemis": 1.0,
+    "pvEnnemisParJoueurSupp": 0.5,
+    "soinEntreSalles": 0.3
+  }
+}
