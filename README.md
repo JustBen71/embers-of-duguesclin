@@ -310,17 +310,17 @@ Pendant que le groupe est en partie, les TTL de `group:*` sont renouvelés (le c
 - **Reconstruction des classements** (`npm run rebuild:leaderboards`, aussi au démarrage si `lb:global` est vide) : général depuis `players.bestScore`, hebdomadaires par agrégation sur `games` (`$unwind players`, `$group` par semaine ISO et joueur, `$max score`).
 
 ### 4.4 Critères d'acceptation de la phase 1 (tests automatisés)
-- [ ] Les validateurs refusent un document invalide (pseudo de 2 caractères, inventaire de 31 emplacements, qty 11).
-- [ ] Un pseudo existant (même casse différente) est refusé.
-- [ ] Achat avec or insuffisant : rien ne change, aucune ligne dans `merchantTransactions`.
-- [ ] Deux achats concurrents sur la même version : un seul réussit.
-- [ ] Sauvegarde concurrente : le conflit de version est détecté et réessayé.
-- [ ] Session supprimée → jeton refusé en < 1 s (REST et socket).
-- [ ] Deuxième connexion du même compte refusée tant que `presence` existe.
-- [ ] 31ᵉ entrée en 1 s et 6ᵉ message en 10 s refusés.
-- [ ] Classements : `FLUSHALL` puis reconstruction → mêmes top 10 et rangs.
-- [ ] TTL : index TTL présents sur `chatMessages.sentAt` (7 j) et `gameRecords.createdAt` (30 j).
-- [ ] `saves:pending` : MongoDB arrêté pendant une sauvegarde → aucune perte après redémarrage.
+- [x] Les validateurs refusent un document invalide (pseudo de 2 caractères, inventaire de 31 emplacements, qty 11).
+- [x] Un pseudo existant (même casse différente) est refusé.
+- [x] Achat avec or insuffisant : rien ne change, aucune ligne dans `merchantTransactions`.
+- [x] Deux achats concurrents sur la même version : un seul réussit.
+- [x] Sauvegarde concurrente : le conflit de version est détecté et réessayé.
+- [x] Session supprimée → jeton refusé en < 1 s (REST et socket).
+- [x] Deuxième connexion du même compte refusée tant que `presence` existe.
+- [x] 31ᵉ entrée en 1 s et 6ᵉ message en 10 s refusés.
+- [x] Classements : `FLUSHALL` puis reconstruction → mêmes top 10 et rangs.
+- [x] TTL : index TTL présents sur `chatMessages.sentAt` (7 j) et `gameRecords.createdAt` (30 j).
+- [x] `saves:pending` : MongoDB arrêté pendant une sauvegarde → aucune perte après redémarrage.
 
 ---
 
@@ -672,7 +672,7 @@ npm run bots -- --groups 50
 
 | Phase | Statut | Notes |
 |---|---|---|
-| 0 Infrastructure | à faire | |
-| 1 Bases de données | à faire | |
-| 2 Jeu | à faire | |
+| 0 Infrastructure | terminé | Stack `embers` (mongo rs0, redis, game-1/2, nginx). Sur ce VPS `GAME_PORT=8090` (8080 est déjà pris par un autre projet). `/api/health` OK depuis l'IP publique ; 27017 et 6379 fermés. ufw n'est pas installé : pare-feu non modifié (autres services en production sur la machine). |
+| 1 Bases de données | terminé | 29 tests (`docker compose run --rm -T -v ./server:/app -v /app/node_modules game-1 npm test`), base `embers_test` + Redis db 1. Le critère « FLUSHALL » est testé avec `FLUSHDB` sur la base de test. `saves:pending` aussi vérifié avec un vrai `docker compose stop mongo` : mise en attente en ~10 s, rejeu sans perte. bcrypt via `bcryptjs` (même algorithme, sans compilation native sous Alpine). |
+| 2 Jeu | à faire | API REST partielle déjà en place : auth, `/me`, `/catalog`, `/shop/*`, `/leaderboard/*`, `/health`, `/metrics`. |
 | 3 Preuves ENF et docs | à faire | |
