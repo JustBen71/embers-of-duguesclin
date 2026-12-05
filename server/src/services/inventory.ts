@@ -38,3 +38,4 @@ export function removeFromSlot(inv: InvEntry[], slot: number, qty: number): { in
 }
 
 export const sellPrice = (item: ItemDoc) => Math.floor(item.value * 0.4);
+

@@ -1,8 +1,78 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Embers of Duguesclin</title></head>
-<body style="margin:0;background:#111;color:#eee;font-family:sans-serif">
-<div id="app"></div>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embers of Duguesclin</title>
+<style>
+  :root {
+    --bg: #120d0a; --panel: rgba(28, 20, 15, 0.94); --line: #4a3426; --text: #f1e6d8; --muted: #b9a593;
+    --accent: #ff8a2b; --accent2: #ffb35c; --ok: #6fd08c; --err: #ff6464;
+    --common: #b8b8b8; --rare: #4aa3ff; --epic: #b46bff; --legendary: #ffae2b;
+  }
+  * { box-sizing: border-box }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif }
+  #game { position: fixed; inset: 0 }
+  #ui { position: fixed; inset: 0; pointer-events: none; overflow: auto }
+  #ui > * { pointer-events: auto }
+  .center { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none }
+  .center > * { pointer-events: auto }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; box-shadow: 0 10px 40px #000a; max-width: 100% }
+  h1 { margin: 0 0 12px; color: var(--accent); letter-spacing: 1px }
+  h2 { margin: 0 0 10px; color: var(--accent2) }
+  button { font: inherit; color: var(--text); background: #6b3412; border: 1px solid #a65523; border-radius: 6px; padding: 8px 14px; cursor: pointer }
+  button:hover:not(:disabled) { background: #8a4519 }
+  button:disabled { opacity: .45; cursor: not-allowed }
+  button.secondary { background: #2b211b; border-color: var(--line) }
+  button.danger { background: #6b1616; border-color: #a33 }
+  button.big { font-size: 1.15em; padding: 12px 20px; width: 100% }
+  input, select { font: inherit; color: var(--text); background: #1d1612; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px }
+  label { display: block; margin: 8px 0 4px; color: var(--muted) }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+  .col { display: flex; flex-direction: column; gap: 8px }
+  .muted { color: var(--muted) } .err { color: var(--err) } .ok { color: var(--ok) }
+  .status { min-height: 1.4em; margin-top: 8px }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap }
+  .tabs button { background: #2b211b } .tabs button.on { background: #8a4519 }
+  table { border-collapse: collapse; width: 100% } td, th { padding: 6px 8px; border-bottom: 1px solid #3a2a20; text-align: left }
+  tr.me td { background: #4a2a12 }
+  .bar { height: 10px; background: #2a1f18; border-radius: 5px; overflow: hidden } .bar > i { display: block; height: 100%; background: var(--accent) }
+  .r-common { color: var(--common) } .r-rare { color: var(--rare) } .r-epic { color: var(--epic) } .r-legendary { color: var(--legendary) }
+  .b-common { border-color: var(--common) !important } .b-rare { border-color: var(--rare) !important } .b-epic { border-color: var(--epic) !important } .b-legendary { border-color: var(--legendary) !important }
+  .grid { display: grid; grid-template-columns: repeat(6, 56px); gap: 6px }
+  .slot { width: 56px; height: 56px; border: 2px solid #3a2a20; border-radius: 6px; background: #1b1410; position: relative; display: flex; align-items: center; justify-content: center; font-size: 11px; text-align: center; cursor: pointer; padding: 2px; overflow: hidden }
+  .slot.sel { outline: 2px solid #fff } .slot .q { position: absolute; right: 3px; bottom: 1px; font-weight: bold }
+  .toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); padding: 10px 16px; border-radius: 6px; background: #3a1010; border: 1px solid var(--err); z-index: 50; pointer-events: none; max-width: 90vw }
+  .toast.info { background: #12301c; border-color: var(--ok) }
+  .modal { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 40; padding: 16px }
+  /* HUD de jeu */
+  .hud { position: fixed; pointer-events: none; font-size: 14px; text-shadow: 0 1px 2px #000 }
+  .hud .panel { padding: 8px 12px }
+  .hud-tl { left: 12px; top: 12px; width: 260px } .hud-tr { right: 12px; top: 12px; text-align: right } .hud-tc { left: 50%; top: 12px; transform: translateX(-50%); width: min(520px, 60vw) }
+  .hud-bc { left: 50%; bottom: 12px; transform: translateX(-50%) } .hud-team { left: 12px; top: 140px; width: 200px }
+  .hpbar { height: 14px; background: #3a1212; border-radius: 7px; overflow: hidden; position: relative } .hpbar > i { display: block; height: 100%; background: linear-gradient(#e04848, #a32020) }
+  .hpbar > b { position: absolute; inset: 0; font-size: 11px; text-align: center; line-height: 14px; font-weight: 600 }
+  .hpbar.shield > i { box-shadow: inset 0 0 0 2px #7cc7ff }
+  .bossbar { height: 18px } .bossbar > i { background: linear-gradient(#ff8a2b, #b8420f) }
+  .skills { display: flex; gap: 8px }
+  .skill { width: 56px; height: 56px; border: 2px solid var(--line); border-radius: 8px; background: #1b1410e6; position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; font-size: 11px; overflow: hidden }
+  .skill .cd { position: absolute; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: bold }
+  .skill .k { position: absolute; left: 3px; top: 1px; color: var(--accent2); font-weight: bold }
+  .skill.locked { opacity: .35 }
+  .chat { position: fixed; left: 12px; bottom: 12px; width: min(340px, 80vw); pointer-events: auto }
+  .chat .msgs { max-height: 160px; overflow-y: auto; font-size: 13px; margin-bottom: 4px }
+  .chat.closed .msgs, .chat.closed input { display: none }
+  .chat input { width: 100% }
+  .banner { position: fixed; top: 40%; left: 50%; transform: translateX(-50%); background: #3a1010ee; border: 1px solid var(--err); padding: 14px 24px; border-radius: 8px; font-size: 18px; z-index: 30 }
+  .cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center }
+  .card { width: 200px; min-height: 150px; text-align: left; display: flex; flex-direction: column; gap: 6px }
+  .card.chosen { outline: 3px solid var(--accent2) }
+  .code { font-size: 44px; letter-spacing: 8px; font-weight: bold; color: var(--accent2); font-family: monospace }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="ui"></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -13,6 +13,12 @@ import { catalog } from '../services/catalog';
 import { top } from '../services/leaderboard';
 import { buy, sell } from '../services/merchant';
 import { metrics } from '../metrics';
+import gameCfg from '../../seed/gameConfig.json';
+import { getBalance, reloadBalance } from '../services/config';
+import { discard, equip, inventoryView, unequip } from '../services/equipment';
+import { balanceSchema, searchPlayers, setBalance, setSuspended } from '../services/admin';
+
+const classEnum = z.enum(['warrior', 'mage', 'archer']);
 
 type Authed = Request & { session: Session };
 const wrap = (fn: (req: Authed, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
@@ -79,6 +85,55 @@ export function apiRouter() {
 
   r.get('/leaderboard/global', authMw, wrap((req) => top('global', req.session.playerId)));
   r.get('/leaderboard/weekly', authMw, wrap((req) => top('weekly', req.session.playerId)));
+
+  r.post('/me/intro-seen', authMw, wrap(async (req) => {
+    await col.players().updateOne({ _id: new ObjectId(req.session.playerId) }, { $set: { introSeen: true } });
+    return { ok: true };
+  }));
+
+  r.get('/config', wrap(async () => ({
+    classes: gameCfg.classes, enemies: gameCfg.enemies, bosses: gameCfg.bosses, upgrades: gameCfg.upgrades,
+    dungeon: gameCfg.dungeon, progression: gameCfg.progression, loot: gameCfg.loot, score: gameCfg.score, balance: getBalance(),
+  })));
+
+  r.get('/inventory', authMw, wrap((req) => inventoryView(req.session.playerId)));
+  r.post('/inventory/equip', authMw, wrap(async (req) => {
+    const { class: cls, slot } = z.object({ class: classEnum, slot: z.number().int().min(0).max(29) }).parse(req.body);
+    await notInGame(req.session.playerId);
+    return equip(req.session.playerId, cls, slot);
+  }));
+  r.post('/inventory/unequip', authMw, wrap(async (req) => {
+    const { class: cls, kind } = z.object({ class: classEnum, kind: z.enum(['weapon', 'armor']) }).parse(req.body);
+    await notInGame(req.session.playerId);
+    return unequip(req.session.playerId, cls, kind);
+  }));
+  r.post('/inventory/discard', authMw, wrap(async (req) => {
+    const { slot, qty } = sellSchema.parse(req.body);
+    await notInGame(req.session.playerId);
+    return discard(req.session.playerId, slot, qty);
+  }));
+
+  r.get('/shop', wrap(async () => [...(await catalog()).values()].filter((i) => i.buyable)));
+
+  r.get('/games/history', authMw, wrap(async (req) =>
+    col.games()
+      .find({ 'players.playerId': new ObjectId(req.session.playerId), endedAt: { $ne: null } })
+      .sort({ endedAt: -1 })
+      .limit(20)
+      .project({ status: 1, endedAt: 1, durationSec: 1, currentStep: 1, players: { pseudo: 1, class: 1, kills: 1, score: 1, playerId: 1 } })
+      .toArray()));
+
+  // ---------- administration (UC-10, EF-18) ----------
+  const adminMw = (req: Request, _res: Response, next: NextFunction) =>
+    next((req as Authed).session.role === 'admin' ? undefined : new AppError('FORBIDDEN', 'Réservé aux administrateurs', 403));
+  r.get('/admin/players', authMw, adminMw, wrap(async (req) => searchPlayers(z.string().max(16).parse(req.query.pseudo ?? ''))));
+  r.post('/admin/players/:id/suspend', authMw, adminMw, wrap(async (req) => {
+    const id = z.string().regex(/^[0-9a-f]{24}$/).parse(req.params.id);
+    const { suspend, reason } = z.object({ suspend: z.boolean(), reason: z.string().max(200).default('') }).parse(req.body);
+    return setSuspended(req.session.playerId, id, suspend, reason);
+  }));
+  r.get('/admin/balance', authMw, adminMw, wrap(() => reloadBalance()));
+  r.put('/admin/balance', authMw, adminMw, wrap(async (req) => setBalance(req.session.playerId, balanceSchema.parse(req.body))));
 
   r.use((_req: Request, res: Response) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route inconnue' } }));
   r.use((e: unknown, _req: Request, res: Response, _next: NextFunction) => {

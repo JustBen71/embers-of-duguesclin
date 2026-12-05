@@ -8,6 +8,7 @@ import { createApp } from './app';
 import { startConfigReload } from './services/config';
 import { rebuildLeaderboards } from './services/leaderboard';
 import { startSavesWorker } from './services/save';
+import { startEngine } from './game/engine';
 
 async function main() {
   connectRedis();
@@ -16,6 +17,7 @@ async function main() {
   if (!(await redis().exists(keys.lbGlobal))) await rebuildLeaderboards();
   await startConfigReload();
   startSavesWorker();
+  startEngine();
   const { http } = await createApp();
   http.listen(env.PORT, () => log.info({ port: env.PORT }, 'serveur démarré'));
 }

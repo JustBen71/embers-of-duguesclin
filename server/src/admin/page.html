@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embers — Administration</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 24px auto; padding: 0 16px; background: #15110e; color: #eee; }
+  h1 { color: #ff9a3c } h2 { border-bottom: 1px solid #444; padding-bottom: 4px }
+  input, button { font: inherit; padding: 6px 10px; border-radius: 4px; border: 1px solid #555; background: #222; color: #eee }
+  button { cursor: pointer; background: #7a3b12 } button:hover { background: #a24e17 }
+  table { width: 100%; border-collapse: collapse } td, th { padding: 6px; border-bottom: 1px solid #333; text-align: left }
+  .err { color: #ff6b6b } .ok { color: #7bd88f } .hidden { display: none }
+  label { display: inline-block; width: 230px }
+</style>
+</head>
+<body>
+<h1>Embers of Duguesclin — Administration</h1>
+<form id="login">
+  <input name="pseudo" placeholder="Pseudo admin" required> <input name="password" type="password" placeholder="Mot de passe" required>
+  <button>Connexion</button> <span id="loginMsg"></span>
+</form>
+<div id="panel" class="hidden">
+  <p id="metrics"></p>
+  <h2>Joueurs</h2>
+  <form id="search"><input name="pseudo" placeholder="Début du pseudo"> <button>Rechercher</button></form>
+  <table><thead><tr><th>Pseudo</th><th>Niveau</th><th>Or</th><th>Statut</th><th></th></tr></thead><tbody id="players"></tbody></table>
+  <h2>Paramètres d'équilibrage</h2>
+  <form id="balance"></form>
+  <p id="balanceMsg"></p>
+  <button id="logout">Se déconnecter</button>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+let token = sessionStorage.getItem('adminToken');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function api(method, path, body) {
+  const r = await fetch('/api' + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { if (r.status === 401) show(false); throw new Error(j.error?.message || 'Erreur'); }
+  return j;
+}
+function show(on) { $('#login').classList.toggle('hidden', on); $('#panel').classList.toggle('hidden', !on); if (on) { loadBalance(); search(''); metrics(); } }
+$('#login').onsubmit = async (e) => {
+  e.preventDefault(); $('#loginMsg').textContent = 'Connexion…';
+  const f = new FormData(e.target);
+  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(f)) });
+  const j = await r.json();
+  if (!r.ok) return ($('#loginMsg').innerHTML = '<span class="err">' + esc(j.error.message) + '</span>');
+  if (j.player.role !== 'admin') return ($('#loginMsg').innerHTML = '<span class="err">Compte non administrateur</span>');
+  token = j.token; sessionStorage.setItem('adminToken', token); $('#loginMsg').textContent = ''; show(true);
+};
+$('#logout').onclick = async () => { await api('POST', '/auth/logout').catch(() => {}); sessionStorage.removeItem('adminToken'); show(false); };
+async function metrics() { const m = await fetch('/api/metrics').then((r) => r.json()); $('#metrics').textContent = `Instance ${m.instance} · ${m.online} joueur(s) connecté(s) · tick p95 ${m.tickMsP95.toFixed(2)} ms`; }
+async function search(pseudo) {
+  const list = await api('GET', '/admin/players?pseudo=' + encodeURIComponent(pseudo));
+  $('#players').innerHTML = list.map((p) => `<tr><td>${esc(p.pseudo)}${p.role === 'admin' ? ' (admin)' : ''}</td><td>${p.level}</td><td>${p.gold}</td>
+    <td>${p.status === 'suspended' ? '<span class="err">suspendu</span>' + (p.suspension?.reason ? ' — ' + esc(p.suspension.reason) : '') : 'actif'}</td>
+    <td>${p.role === 'admin' ? '' : `<button data-id="${p._id}" data-s="${p.status !== 'suspended'}">${p.status === 'suspended' ? 'Réactiver' : 'Suspendre'}</button>`}</td></tr>`).join('');
+}
+$('#search').onsubmit = (e) => { e.preventDefault(); search(new FormData(e.target).get('pseudo')); };
+$('#players').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const suspend = b.dataset.s === 'true';
+  const reason = suspend ? prompt('Motif de la suspension ?') ?? '' : '';
+  await api('POST', `/admin/players/${b.dataset.id}/suspend`, { suspend, reason });
+  search($('#search [name=pseudo]').value);
+};
+async function loadBalance() {
+  const b = await api('GET', '/admin/balance');
+  $('#balance').innerHTML = Object.entries(b).map(([k, v]) => `<p><label for="${k}">${k}</label><input id="${k}" name="${k}" type="number" step="0.05" value="${v}"></p>`).join('') + '<button>Enregistrer</button>';
+}
+$('#balance').onsubmit = async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, Number(v)]));
+  try { await api('PUT', '/admin/balance', body); $('#balanceMsg').innerHTML = '<span class="ok">Enregistré — appliqué sur toutes les instances.</span>'; }
+  catch (err) { $('#balanceMsg').innerHTML = '<span class="err">' + esc(err.message) + '</span>'; }
+};
+if (token) show(true);
+</script>
+</body>
+</html>

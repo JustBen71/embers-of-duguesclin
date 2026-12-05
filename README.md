@@ -674,5 +674,5 @@ npm run bots -- --groups 50
 |---|---|---|
 | 0 Infrastructure | terminé | Stack `embers` (mongo rs0, redis, game-1/2, nginx). Sur ce VPS `GAME_PORT=8090` (8080 est déjà pris par un autre projet). `/api/health` OK depuis l'IP publique ; 27017 et 6379 fermés. ufw n'est pas installé : pare-feu non modifié (autres services en production sur la machine). |
 | 1 Bases de données | terminé | 29 tests (`docker compose run --rm -T -v ./server:/app -v /app/node_modules game-1 npm test`), base `embers_test` + Redis db 1. Le critère « FLUSHALL » est testé avec `FLUSHDB` sur la base de test. `saves:pending` aussi vérifié avec un vrai `docker compose stop mongo` : mise en attente en ~10 s, rejeu sans perte. bcrypt via `bcryptjs` (même algorithme, sans compilation native sous Alpine). |
-| 2 Jeu | à faire | API REST partielle déjà en place : auth, `/me`, `/catalog`, `/shop/*`, `/leaderboard/*`, `/health`, `/metrics`. |
+| 2 Jeu | code terminé, à valider sur la stack | API REST complète (section 5.1), protocole Socket.IO complet (section 5.2), moteur 20 Hz, 12 scènes Phaser, page `/admin`. 32 tests unitaires sans base (`npx vitest run tests/game.test.ts tests/rules.test.ts`) + `tests/realtime.test.ts` (nécessite Mongo/Redis). Reste à faire : `docker compose up -d --build` puis partie complète à 2 instances. |
 | 3 Preuves ENF et docs | à faire | |
