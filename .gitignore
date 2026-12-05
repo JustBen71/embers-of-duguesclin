@@ -4,3 +4,4 @@ dist/
 mongo/keyfile
 client/public/assets/licensed/
 *.log
+backups/

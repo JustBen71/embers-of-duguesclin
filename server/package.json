@@ -8,7 +8,10 @@
     "seed": "tsx seed/seed.ts",
     "db:indexes": "tsx src/db/indexes.ts",
     "rebuild:leaderboards": "tsx src/services/leaderboard.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "volumetry": "tsx tools/volumetry/volumetry.ts",
+    "bots": "tsx tools/bots/bots.ts",
+    "bench": "tsx tools/bench/bench.ts"
   },
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
