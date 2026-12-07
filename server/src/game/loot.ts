@@ -1,34 +1,27 @@
 import cfg from '../../seed/gameConfig.json';
-import type { ClassId, ItemDoc, Rarity } from '../db/mongo';
+import type { ClassId, Rarity } from '../db/mongo';
 import type { Rng } from './rng';
 
-const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+export interface RunItem { id: string; name: string; class: ClassId | null; rarity: Rarity; bonus: { att: number; def: number; hp: number } }
 
-/** Tire une rareté ; multiplicateurButinRare s'applique sur rare et plus, puis renormalisation. */
-export function rollRarity(rng: Rng, table: Record<Rarity, number>, rareMult = 1, minRare = false): Rarity {
-  const w = RARITIES.map((r) => (minRare && r === 'common' ? 0 : table[r] * (r === 'common' ? 1 : rareMult)));
-  let x = rng() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < w.length; i++) if ((x -= w[i]) < 0) return RARITIES[i];
-  return 'legendary';
-}
+/** Objets de partie : choisis entre deux salles, valables pour la partie seulement (jamais dans l'inventaire). */
+export const RUN_ITEMS = cfg.loot.runItems as RunItem[];
+export const runItem = (id: string) => RUN_ITEMS.find((i) => i.id === id);
 
-function rollItem(rng: Rng, cls: ClassId, table: Record<Rarity, number>, catalog: ItemDoc[], rareMult: number, forceEquipRare = false): ItemDoc {
-  const t = cfg.loot.typeWeights;
-  const x = rng();
-  const type = forceEquipRare ? (x < 0.5 ? 'weapon' : 'armor') : x < t.weapon ? 'weapon' : x < t.weapon + t.armor ? 'armor' : 'consumable';
-  if (type === 'consumable') {
-    const id = cfg.loot.consumables[rng() < 0.5 ? 0 : 1]; // tiré UNE fois, hors du find
-    return catalog.find((i) => i._id === id)!;
+/**
+ * Propose `choices` objets distincts (génériques ou de la classe, pas déjà pris), tirés sans remise
+ * selon le poids de leur rareté ; multiplicateurButinRare s'applique à épique et légendaire.
+ */
+export function rollChoices(rng: Rng, cls: ClassId, taken: string[], rareMult = 1, n = cfg.loot.choices): string[] {
+  const weights = cfg.loot.rarity as Record<string, number>;
+  const pool = RUN_ITEMS.filter((i) => (i.class === null || i.class === cls) && !taken.includes(i.id))
+    .map((i) => ({ id: i.id, w: weights[i.rarity] * (i.rarity === 'rare' ? 1 : rareMult) }));
+  const out: string[] = [];
+  while (out.length < n && pool.length) {
+    let x = rng() * pool.reduce((a, b) => a + b.w, 0);
+    let k = pool.findIndex((p) => (x -= p.w) < 0);
+    if (k < 0) k = pool.length - 1;
+    out.push(pool.splice(k, 1)[0].id);
   }
-  const rarity = rollRarity(rng, table, rareMult, forceEquipRare);
-  return catalog.find((i) => i.type === type && i.class === cls && i.rarity === rarity)!;
-}
-
-/** Butin individuel : 2 objets par salle ; 3 après le Gardien dont au moins un rare ou mieux. */
-export function rollLoot(rng: Rng, cls: ClassId, kind: 'room' | 'guardian', catalog: ItemDoc[], rareMult = 1): ItemDoc[] {
-  const table = cfg.loot.rarity[kind] as Record<Rarity, number>;
-  const n = kind === 'guardian' ? cfg.loot.perGuardian : cfg.loot.perRoom;
-  const out = Array.from({ length: n }, () => rollItem(rng, cls, table, catalog, rareMult));
-  if (kind === 'guardian' && !out.some((i) => i.rarity !== 'common')) out[0] = rollItem(rng, cls, table, catalog, rareMult, true);
   return out;
 }

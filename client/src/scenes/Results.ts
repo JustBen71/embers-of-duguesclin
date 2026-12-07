@@ -24,7 +24,7 @@ export class Results extends Phaser.Scene {
       <h2 style="margin-top:14px">Vos gains</h2>
       <div>XP : <b id="xp">0</b> ${me.levelAfter > me.levelBefore ? `<span class="ok" id="lvl" style="opacity:0">— niveau ${me.levelBefore} → ${me.levelAfter} !</span>` : ''}</div>
       <div>Or : <b style="color:var(--legendary)">${me.gold}</b></div>
-      <div>Objets : ${me.items.length ? me.items.map((i: any) => `<span class="r-${i.rarity}">${esc(itemName(i.itemId))}</span>${i.convertedToGold ? ' <span class="muted">(→ or)</span>' : ''}`).join(', ') : '<span class="muted">aucun</span>'}</div>
+      <div>Objets de la partie <span class="muted">(non conservés)</span> : ${me.items.length ? me.items.map((i: any) => `<span class="r-${i.rarity}">${esc(itemName(i.itemId))}</span>${i.convertedToGold ? ' <span class="muted">(→ or)</span>' : ''}`).join(', ') : '<span class="muted">aucun</span>'}</div>
       <div>Classement général : <b>${me.rankGlobal ?? '–'}</b> · hebdomadaire : <b>${me.rankWeekly ?? '–'}</b></div>
       <div class="row" style="margin-top:16px"><button id="again">Rejouer</button><button class="secondary" id="menu">Menu</button></div>
     </div></div>`);

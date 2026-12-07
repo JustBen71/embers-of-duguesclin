@@ -15,6 +15,8 @@ export function isoWeek(d: Date): string {
 
 /** Fin de partie : ne garde que le meilleur score (ZADD GT). */
 export async function submitScore(pid: string, pseudo: string, score: number, at = new Date()) {
+  // Score nul : pas d'entrée (cohérent avec la reconstruction, qui ne lit que bestScore > 0).
+  if (score <= 0) return;
   const wk = keys.lbWeek(isoWeek(at));
   await redis()
     .multi()
@@ -71,7 +73,7 @@ export async function rebuildLeaderboards() {
   const weekly = col.games().aggregate<{ _id: { y: number; w: number; pid: ObjectId }; score: number }>([
     { $match: { endedAt: { $gte: since }, status: { $ne: 'in_progress' } } },
     { $unwind: '$players' },
-    { $match: { 'players.playerId': { $ne: null } } },
+    { $match: { 'players.playerId': { $ne: null }, 'players.score': { $gt: 0 } } },
     { $group: { _id: { y: { $isoWeekYear: '$endedAt' }, w: { $isoWeek: '$endedAt' }, pid: '$players.playerId' }, score: { $max: '$players.score' } } },
   ]);
   for await (const g of weekly) {

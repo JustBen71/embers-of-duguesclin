@@ -5,7 +5,7 @@ import type { PlayerGains, StepUpdate } from '../services/save';
 import { damage } from './combat';
 import { generateStep, publicRoom, RoomLayout, STEPS, LAST_STEP, EnemyKind, BossKind } from './dungeon';
 import { dist, moveCircle, norm, pointInRect, Vec } from './geom';
-import { rollLoot } from './loot';
+import { rollChoices, runItem } from './loot';
 import { classStats, levelForXp } from './progression';
 import { mulberry32, Rng } from './rng';
 import { computeScore } from './score';
@@ -63,6 +63,9 @@ export class Game {
   ended = false;
   rejectedInputs = 0;
   upgradeState: { deadline: number; chosen: Map<string, string> } | null = null;
+  /** Choix d'objet de partie entre deux salles : 3 offres par joueur. */
+  lootState: { deadline: number; offers: Map<string, string[]>; chosen: Map<string, string> } | null = null;
+  private lootDoneStep = -1;
   private saving: Promise<unknown> = Promise.resolve();
   readonly startedAt = new Date();
   readonly coopHp: number;
@@ -114,9 +117,12 @@ export class Game {
     const s = classStats(p.cls, p.level);
     const hpMult = (this.upgradeOf(p)?.maxHpMult as number | undefined) ?? 1;
     const before = p.maxHp;
-    p.maxHp = Math.round((s.hp + p.equip.hp) * hpMult);
-    p.att = s.att + p.equip.att;
-    p.def = s.def + p.equip.def;
+    // Équipement permanent (boutique) + objets choisis pendant la partie.
+    const run = p.loot.map((l) => runItem(l.itemId)?.bonus).filter((b) => !!b);
+    const sum = (k: 'hp' | 'att' | 'def') => p.equip[k] + run.reduce((a, b) => a + b![k], 0);
+    p.maxHp = Math.round((s.hp + sum('hp')) * hpMult);
+    p.att = s.att + sum('att');
+    p.def = s.def + sum('def');
     if (before && !p.down) p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - before));
   }
 
@@ -220,6 +226,16 @@ export class Game {
     return true;
   }
 
+  chooseLoot(pid: string, itemId: string) {
+    const st = this.lootState;
+    const p = this.players.get(pid);
+    if (!st || !p || st.chosen.has(pid) || !st.offers.get(pid)?.includes(itemId)) return false;
+    st.chosen.set(pid, itemId);
+    this.deps.record?.({ tick: this.tickN, playerId: pid, kind: 'loot', itemId });
+    this.deps.all('game:lootProgress', { chosen: [...st.chosen.keys()] });
+    return true;
+  }
+
   setDisconnected(pid: string) {
     const p = this.players.get(pid);
     if (!p || !p.connected) return;
@@ -236,6 +252,7 @@ export class Game {
     this.deps.all('player:status', { pid, status: p.down ? 'down' : 'alive' });
     this.deps.one(pid, 'game:start', this.startPayload());
     if (this.upgradeState) this.sendUpgradeChoice(p);
+    if (this.lootState) this.sendLootChoice(p);
     return true;
   }
 
@@ -252,7 +269,7 @@ export class Game {
   startPayload() {
     return {
       gameId: this.id, seed: this.seed, step: this.step,
-      room: this.upgradeState ? null : publicRoom(this.layout),
+      room: this.upgradeState || this.lootState ? null : publicRoom(this.layout),
       players: [...this.players.values()].map((p) => ({ pid: p.pid, pseudo: p.pseudo, class: p.cls, level: p.level })),
     };
   }
@@ -265,6 +282,7 @@ export class Game {
     this.t = this.tickN * DT;
     this.checkDisconnects();
     if (this.ended) return;
+    if (this.lootState) return this.updateLoot();
     if (this.upgradeState) return this.updateUpgrade();
 
     for (const p of this.players.values()) this.updatePlayer(p);
@@ -437,13 +455,10 @@ export class Game {
     const xp = Math.round((this.roomXp * l.factor + (l.kind === 'room' ? cfg.progression.roomClearXp * l.factor : 0) + (boss?.xp ?? 0)) * b.multiplicateurXP);
     const gold = Math.round(this.roomGold * l.factor + (boss?.gold ?? 0));
     this.stepsDone++;
-    const lootKind = l.boss?.kind === 'guardian' ? 'guardian' : 'room';
     const gains: PlayerGains[] = [];
-    const lootByPlayer = new Map<string, ItemDoc[]>();
     for (const p of this.players.values()) {
-      const loot = rollLoot(this.rng, p.cls, lootKind, this.catalog, b.multiplicateurButinRare);
-      lootByPlayer.set(p.pid, loot);
-      gains.push({ pid: p.pid, xp, gold, items: loot.map((i) => i._id), consumed: p.consumed });
+      // Plus aucun objet n'entre dans l'inventaire en partie : seuls l'XP, l'or et les consommables utilisés sont sauvegardés.
+      gains.push({ pid: p.pid, xp, gold, items: [], consumed: p.consumed });
       p.consumed = {};
       p.xp += xp;
       p.xpGained += xp;
@@ -460,15 +475,9 @@ export class Game {
       step: { index: this.step, kind: l.kind, clearedAt: new Date().toISOString(), durationSec: Math.round(this.t - this.roomStartedAt) },
     };
     const step = this.step;
-    this.queueSave(stepUpdate, gains, (results) => {
-      for (const p of [...this.players.values(), ...this.departed]) {
-        const loot = lootByPlayer.get(p.pid);
-        if (!loot) continue;
-        const r = results?.[p.pid] as { loot?: { itemId: string; convertedToGold: boolean }[] } | undefined;
-        const items = loot.map((i, k) => ({ itemId: i._id, rarity: i.rarity, convertedToGold: r?.loot?.[k]?.convertedToGold ?? false }));
-        p.loot.push(...items);
-        this.deps.one(p.pid, 'game:roomCleared', { step, loot: items, xp, gold });
-      }
+    const pids = gains.map((g) => g.pid);
+    this.queueSave(stepUpdate, gains, () => {
+      for (const pid of pids) this.deps.one(pid, 'game:roomCleared', { step, xp, gold });
     });
   }
 
@@ -506,12 +515,49 @@ export class Game {
       else p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * this.balance.soinEntreSalles));
       this.deps.all('player:status', { pid: p.pid, status: p.connected ? 'alive' : 'disconnected' });
     }
+    this.advance();
+  }
+
+  /** Après une salle : éventuel choix d'objet, puis éventuelle amélioration, puis salle suivante. */
+  private advance() {
+    if ((cfg.loot.choiceAfterSteps as number[]).includes(this.step) && this.lootDoneStep !== this.step) {
+      this.lootState = { deadline: this.t + cfg.loot.choiceSec, offers: new Map(), chosen: new Map() };
+      for (const p of this.players.values()) {
+        this.lootState.offers.set(p.pid, rollChoices(this.rng, p.cls, p.loot.map((l) => l.itemId), this.balance.multiplicateurButinRare));
+        this.sendLootChoice(p);
+      }
+      return;
+    }
     const next = this.step + 1;
     if (STEPS[next].kind === 'upgrade') {
       this.step = next;
       this.upgradeState = { deadline: this.t + cfg.upgrades.choiceSec, chosen: new Map() };
       for (const p of this.players.values()) this.sendUpgradeChoice(p);
     } else this.loadStep(next);
+  }
+
+  private sendLootChoice(p: Player) {
+    const st = this.lootState!;
+    if (st.chosen.has(p.pid)) return;
+    const left = Math.max(0, st.deadline - this.t);
+    this.deps.one(p.pid, 'game:lootChoice', { choices: st.offers.get(p.pid) ?? [], deadline: Date.now() + left * 1000 });
+    this.deps.one(p.pid, 'game:lootProgress', { chosen: [...st.chosen.keys()] });
+  }
+
+  private updateLoot() {
+    const st = this.lootState!;
+    const waiting = [...this.players.values()].filter((p) => p.connected && !st.chosen.has(p.pid));
+    if (waiting.length && this.t < st.deadline) return;
+    for (const p of this.players.values()) {
+      const id = st.chosen.get(p.pid) ?? st.offers.get(p.pid)?.[0]; // sans choix : la première carte
+      const item = id ? runItem(id) : null;
+      if (!item) continue;
+      p.loot.push({ itemId: item.id, rarity: item.rarity, convertedToGold: false });
+      this.applyStats(p);
+    }
+    this.lootState = null;
+    this.lootDoneStep = this.step;
+    this.advance();
   }
 
   private sendUpgradeChoice(p: Player) {

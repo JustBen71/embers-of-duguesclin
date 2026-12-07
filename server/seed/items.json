@@ -44,7 +44,7 @@
   },
   "value": 400,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -60,7 +60,7 @@
   },
   "value": 1000,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -108,7 +108,7 @@
   },
   "value": 400,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -124,7 +124,7 @@
   },
   "value": 1000,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -172,7 +172,7 @@
   },
   "value": 400,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -188,7 +188,7 @@
   },
   "value": 1000,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -236,7 +236,7 @@
   },
   "value": 320,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -252,7 +252,7 @@
   },
   "value": 800,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -300,7 +300,7 @@
   },
   "value": 320,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -316,7 +316,7 @@
   },
   "value": 800,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -364,7 +364,7 @@
   },
   "value": 320,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {
@@ -380,7 +380,7 @@
   },
   "value": 800,
   "stackMax": 1,
-  "buyable": false,
+  "buyable": true,
   "effect": null
  },
  {

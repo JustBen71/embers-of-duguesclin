@@ -180,9 +180,8 @@ describe('classements', () => {
       const p = await makePlayer({ bestScore: { value: best, at: lastWeek, gameId: null } });
       const pid = p._id.toHexString();
       ids.push(pid);
-      const thisWeek = i % 3 === 0 ? 0 : 50 + i * 11; // tous ne jouent pas cette semaine
+      const thisWeek = i % 3 === 0 ? 0 : 50 + i * 11; // partie à 0 point cette semaine pour 1 joueur sur 3
       for (const [score, at] of [[best, lastWeek], [thisWeek, now]] as const) {
-        if (!score) continue;
         await col.games().insertOne({
           _id: new ObjectId(), seed: i, groupCode: 'LBTEST', instanceId: 't', status: 'defeat', currentStep: 2,
           startedAt: at, endedAt: at, durationSec: 100, steps: [], version: 0,
@@ -195,8 +194,10 @@ describe('classements', () => {
       global: await top('global', ids[3]),
       weekly: await top('weekly', ids[4]),
       lastWeek: await top('weekly', ids[5], lastWeek),
+      zero: await top('weekly', ids[3]),
     });
     const before = await snapshot();
+    expect(before.zero.me).toBeNull(); // score 0 : absent du classement, avant comme après reconstruction
     expect(before.global.entries).toHaveLength(10);
     expect(before.weekly.me).not.toBeNull();
 

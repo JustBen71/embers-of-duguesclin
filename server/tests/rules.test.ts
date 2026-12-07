@@ -22,9 +22,9 @@ describe('progression', () => {
 });
 
 describe('catalogue', () => {
-  it('26 objets, épiques et légendaires non vendus', () => {
+  it('26 objets, tous vendus par le marchand (seule source d\'objets permanents)', () => {
     expect(items).toHaveLength(26);
-    expect((items as ItemDoc[]).filter((i) => i.buyable).every((i) => i.rarity === 'common' || i.rarity === 'rare')).toBe(true);
+    expect((items as ItemDoc[]).every((i) => i.buyable)).toBe(true);
   });
 });
 

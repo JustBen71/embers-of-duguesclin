@@ -5,7 +5,7 @@ import { emit } from '../net/socket';
 import { CLASS_NAMES, state } from '../state';
 import { play } from '../sfx';
 import { TILE } from '../textures';
-import { esc, itemName, toast } from '../ui';
+import { esc, toast } from '../ui';
 import { switchTo } from '../main';
 import { listen, listenWindow } from './common';
 import { mountChat } from './chat';
@@ -90,9 +90,10 @@ export class Game extends Phaser.Scene {
     listen(this, 'game:nextRoom', ({ room }) => { this.scene.stop('Upgrade'); this.setupRoom(room); });
     listen(this, 'game:roomCleared', (r) => {
       this.gameGold += r.gold;
-      toast(`${STEP_NAMES[r.step]} terminée : +${r.xp} XP, +${r.gold} or · ${r.loot.map((l: any) => itemName(l.itemId) + (l.convertedToGold ? ' (→ or)' : '')).join(', ')}`, 'info');
+      toast(`${STEP_NAMES[r.step]} terminée : +${r.xp} XP, +${r.gold} or`, 'info');
     });
     listen(this, 'game:upgradeChoice', (c) => { this.setupRoom(null); this.scene.launch('Upgrade', c); });
+    listen(this, 'game:lootChoice', (c) => { this.setupRoom(null); this.scene.launch('Upgrade', { ...c, loot: true }); });
     listen(this, 'player:status', ({ pid, status }) => {
       this.status.set(pid, status);
       if (status === 'left') toast(`${this.roster.get(pid)?.pseudo ?? 'Un joueur'} a quitté la partie`, 'info');

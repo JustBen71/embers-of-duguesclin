@@ -6,7 +6,7 @@ import type { ItemDoc } from '../src/db/mongo';
 import { damage, playerStats } from '../src/game/combat';
 import { generateStep } from '../src/game/dungeon';
 import { rectsOverlap } from '../src/game/geom';
-import { rollLoot, rollRarity } from '../src/game/loot';
+import { RUN_ITEMS, rollChoices, runItem } from '../src/game/loot';
 import { mulberry32 } from '../src/game/rng';
 import { computeScore } from '../src/game/score';
 import { Game, GameDeps, PlayerInit } from '../src/game/room';
@@ -78,31 +78,30 @@ describe('combat', () => {
   });
 });
 
-describe('butin', () => {
-  it('objets de la classe jouée, consommables toujours communs', () => {
+describe('butin (objets de partie)', () => {
+  it('3 offres distinctes, génériques ou de la classe, jamais déjà prises', () => {
     const rng = mulberry32(9);
-    for (let i = 0; i < 500; i++)
-      for (const it of rollLoot(rng, 'archer', 'room', catalog)) {
-        if (it.type === 'consumable') expect(it.rarity).toBe('common');
-        else expect(it.class).toBe('archer');
+    for (let i = 0; i < 500; i++) {
+      const taken = rollChoices(rng, 'archer', [], 1, 2);
+      const c = rollChoices(rng, 'archer', taken);
+      expect(new Set(c).size).toBe(3);
+      for (const id of c) {
+        expect(taken).not.toContain(id);
+        expect([null, 'archer']).toContain(runItem(id)!.class);
       }
-  });
-  it('Gardien : 3 objets dont au moins un rare ou mieux', () => {
-    const rng = mulberry32(3);
-    for (let i = 0; i < 1000; i++) {
-      const l = rollLoot(rng, 'mage', 'guardian', catalog);
-      expect(l).toHaveLength(3);
-      expect(l.some((x) => x.rarity !== 'common')).toBe(true);
     }
   });
-  it('distribution des raretés proche des tables', () => {
+  it('plus fort que la boutique : chaque objet de partie dépasse le meilleur commun', () => {
+    for (const r of RUN_ITEMS) expect(r.bonus.att + r.bonus.def + r.bonus.hp / 10).toBeGreaterThanOrEqual(4);
+    expect(RUN_ITEMS.some((r) => r.class === null)).toBe(true);
+  });
+  it('rareté : légendaires rares, supprimées avec multiplicateurButinRare = 0', () => {
     const rng = mulberry32(5);
-    const c: Record<string, number> = { common: 0, rare: 0, epic: 0, legendary: 0 };
-    for (let i = 0; i < 20000; i++) c[rollRarity(rng, cfg.loot.rarity.room as any)]++;
-    expect(c.common / 20000).toBeCloseTo(0.6, 1);
-    expect(c.legendary / 20000).toBeCloseTo(0.02, 1);
-    const none = rollRarity(mulberry32(1), cfg.loot.rarity.room as any, 0);
-    expect(none).toBe('common'); // multiplicateurButinRare = 0
+    const c: Record<string, number> = { rare: 0, epic: 0, legendary: 0 };
+    for (let i = 0; i < 5000; i++) c[runItem(rollChoices(rng, 'mage', [], 1, 1)[0])!.rarity]++;
+    expect(c.legendary).toBeLessThan(c.epic);
+    expect(c.epic).toBeLessThan(c.rare + c.epic);
+    for (let i = 0; i < 200; i++) expect(runItem(rollChoices(rng, 'mage', [], 0, 1)[0])!.rarity).toBe('rare');
   });
 });
 
@@ -159,11 +158,26 @@ describe('salles', () => {
     expect(saves).toHaveLength(1);
     // XP salle 1 : (4×15 + 2×20) × 1 + 50 = 150
     expect(saves[0].gains[0]).toMatchObject({ xp: 150, gold: 4 * 5 + 2 * 7 });
-    expect(saves[0].gains[0].items).toHaveLength(2);
+    expect(saves[0].gains[0].items).toEqual([]); // rien n'entre dans l'inventaire
     expect(sent.filter((s) => s.ev === 'game:roomCleared')).toHaveLength(2);
     for (const p of g.players.values()) { p.x = g.layout.w - 1; p.y = g.layout.h / 2; }
     g.tick();
+    // Entre la salle 1 et la salle 2 : choix d'objet de partie.
+    const offers = sent.filter((s) => s.ev === 'game:lootChoice');
+    expect(offers).toHaveLength(2);
+    const p0 = g.players.get('p0')!;
+    const att = p0.att;
+    const pick = offers.find((o) => o.to === 'p0')!.data.choices[0];
+    expect(g.chooseLoot('p0', 'run_titan_plate_inexistant')).toBe(false);
+    expect(g.chooseLoot('p0', pick)).toBe(true);
+    expect(g.chooseLoot('p0', pick)).toBe(false); // un seul choix
+    g.tick();
+    expect(g.step).toBe(0); // p1 n'a pas encore choisi
+    g.chooseLoot('p1', offers.find((o) => o.to === 'p1')!.data.choices[1]);
+    g.tick();
     expect(g.step).toBe(1);
+    expect(p0.loot.map((l) => l.itemId)).toEqual([pick]);
+    expect(p0.att).toBe(att + runItem(pick)!.bonus.att);
     expect(sent.some((s) => s.ev === 'game:nextRoom')).toBe(true);
   });
   it("choix d'amélioration après l'araignée (Rempart : PV max +25 %)", () => {
@@ -174,7 +188,10 @@ describe('salles', () => {
     const p = g.players.get('p0')!;
     p.x = g.layout.w - 1; p.y = g.layout.h / 2;
     g.tick();
-    expect(g.step).toBe(3);
+    expect(g.lootState).not.toBeNull(); // d'abord le choix d'objet…
+    g.chooseLoot('p0', sent.find((s) => s.ev === 'game:lootChoice')!.data.choices[0]);
+    g.tick();
+    expect(g.step).toBe(3); // …puis l'amélioration
     expect(sent.find((s) => s.ev === 'game:upgradeChoice')!.data.choices).toEqual(['rempart', 'fureur', 'tourbillon']);
     const before = p.maxHp;
     expect(g.chooseUpgrade('p0', 'brasier')).toBe(false); // pas de sa classe

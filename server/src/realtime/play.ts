@@ -19,13 +19,14 @@ import { saveGameEnd, saveStep } from '../services/save';
 import { on, sessionOf } from './index';
 import { broadcast } from './lobby';
 
-type Op = 'input' | 'upgrade' | 'disconnect' | 'rejoin' | 'leave';
+type Op = 'input' | 'upgrade' | 'loot' | 'disconnect' | 'rejoin' | 'leave';
 interface HostMsg { gid: string; op: Op; pid: string; data?: any }
 
 function apply(g: Game, m: HostMsg) {
   switch (m.op) {
     case 'input': return g.handleInput(m.pid, m.data);
     case 'upgrade': return g.chooseUpgrade(m.pid, m.data);
+    case 'loot': return g.chooseLoot(m.pid, m.data);
     case 'disconnect': return g.setDisconnected(m.pid);
     case 'rejoin': return g.rejoin(m.pid);
     case 'leave': return g.leave(m.pid);
@@ -85,6 +86,11 @@ export function registerPlay(io: Server, socket: Socket) {
     if (!(await allowInput(pid))) throw new AppError('RATE_LIMITED', 'Trop d’entrées');
     const gid = await currentGame(socket, pid);
     if (gid) await hostOp(io, gid, 'input', pid, input);
+  });
+
+  on(socket, 'game:loot', z.object({ itemId: z.string().max(32) }), async ({ itemId }) => {
+    const gid = await currentGame(socket, pid);
+    if (gid) await hostOp(io, gid, 'loot', pid, itemId);
   });
 
   on(socket, 'game:upgrade', z.object({ upgradeId: z.string().max(32) }), async ({ upgradeId }) => {

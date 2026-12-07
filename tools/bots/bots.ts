@@ -63,6 +63,7 @@ function bot(sock: Socket, cls: string, leader: boolean, onCode: (c: string) => 
   sock.on('game:nextRoom', (d: { room: typeof room }) => (room = d.room));
   sock.on('game:snapshot', (s: any) => { snap = s; stats.snapshots++; });
   sock.on('game:upgradeChoice', (d: { choices: string[] }) => sock.emit('game:upgrade', { upgradeId: d.choices[0] }));
+  sock.on('game:lootChoice', (d: { choices: string[] }) => sock.emit('game:loot', { itemId: d.choices[0] }));
   sock.on('game:end', () => {
     stats.ended += leader ? 1 : 0;
     if (timer) clearInterval(timer);

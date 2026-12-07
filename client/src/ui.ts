@@ -51,7 +51,7 @@ export function itemLabel(it: Item) {
   return parts.join(', ');
 }
 
-export const itemName = (id: string) => state.catalog.get(id)?.name ?? id;
+export const itemName = (id: string) => state.catalog.get(id)?.name ?? state.config?.loot.runItems.find((i: any) => i.id === id)?.name ?? id;
 export const rarityTag = (r: string) => `<span class="r-${r}">${RARITY_NAMES[r] ?? r}</span>`;
 
 /** Court nom affiché dans une case d'inventaire. */

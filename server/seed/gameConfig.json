@@ -110,15 +110,23 @@
     }
   },
   "loot": {
-    "perRoom": 2, "perGuardian": 3, "guardianMinRarity": "rare",
-    "typeWeights": { "weapon": 0.35, "armor": 0.35, "consumable": 0.3 },
-    "consumables": ["potion_heal", "elixir_strength"],
-    "rarity": {
-      "room": { "common": 0.6, "rare": 0.28, "epic": 0.1, "legendary": 0.02 },
-      "guardian": { "common": 0.3, "rare": 0.4, "epic": 0.22, "legendary": 0.08 }
-    },
-    "inventorySlots": 30,
-    "sellRatio": 0.4
+    "choiceAfterSteps": [0, 2, 5], "choices": 3, "choiceSec": 20,
+    "rarity": { "rare": 0.6, "epic": 0.3, "legendary": 0.1 },
+    "runItems": [
+      { "id": "run_ember_ring", "name": "Anneau de braise", "class": null, "rarity": "rare", "bonus": { "att": 5, "def": 0, "hp": 0 } },
+      { "id": "run_iron_skin", "name": "Peau de fer", "class": null, "rarity": "rare", "bonus": { "att": 0, "def": 5, "hp": 0 } },
+      { "id": "run_oak_heart", "name": "Cœur de chêne", "class": null, "rarity": "rare", "bonus": { "att": 0, "def": 0, "hp": 40 } },
+      { "id": "run_war_banner", "name": "Étendard de guerre", "class": null, "rarity": "epic", "bonus": { "att": 6, "def": 0, "hp": 30 } },
+      { "id": "run_aegis", "name": "Égide ancienne", "class": null, "rarity": "epic", "bonus": { "att": 0, "def": 6, "hp": 40 } },
+      { "id": "run_phoenix_feather", "name": "Plume de phénix", "class": null, "rarity": "legendary", "bonus": { "att": 8, "def": 4, "hp": 60 } },
+      { "id": "run_berserk_axe", "name": "Hache du berserker", "class": "warrior", "rarity": "epic", "bonus": { "att": 14, "def": 0, "hp": 0 } },
+      { "id": "run_titan_plate", "name": "Plaques du titan", "class": "warrior", "rarity": "legendary", "bonus": { "att": 0, "def": 12, "hp": 80 } },
+      { "id": "run_storm_orb", "name": "Orbe de tempête", "class": "mage", "rarity": "epic", "bonus": { "att": 16, "def": 0, "hp": 0 } },
+      { "id": "run_star_tome", "name": "Grimoire des astres", "class": "mage", "rarity": "legendary", "bonus": { "att": 20, "def": 0, "hp": 30 } },
+      { "id": "run_falcon_bow", "name": "Arc du faucon", "class": "archer", "rarity": "epic", "bonus": { "att": 14, "def": 0, "hp": 0 } },
+      { "id": "run_shadow_cloak", "name": "Cape d'ombre", "class": "archer", "rarity": "legendary", "bonus": { "att": 10, "def": 6, "hp": 40 } }
+    ],
+    "inventorySlots": 30, "sellRatio": 0.4
   },
   "progression": { "maxLevel": 20, "xpPerLevelSq": 100, "roomClearXp": 50, "skill2Level": 5 },
   "score": { "perKill": 10, "perStep": 100, "guardianBonus": 500, "perSecondPenalty": 0.5 },
