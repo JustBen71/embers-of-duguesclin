@@ -5,8 +5,8 @@ services:
     image: mongo:7
     restart: unless-stopped
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-change-me}
     # Replica set + auth exige un keyfile (propriétaire mongodb, chmod 400) : généré au premier lancement dans le volume.
     entrypoint:
       - bash
@@ -20,7 +20,7 @@ services:
       - mongo-data:/data/db
       - mongo-config:/data/configdb
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "-u", "${MONGO_ROOT_USER}", "-p", "${MONGO_ROOT_PASSWORD}", "--eval", "db.adminCommand('ping').ok"]
+      test: ["CMD", "mongosh", "--quiet", "-u", "${MONGO_ROOT_USER:-admin}", "-p", "${MONGO_ROOT_PASSWORD:-change-me}", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
       retries: 30
 
@@ -30,21 +30,20 @@ services:
     depends_on:
       mongo: { condition: service_healthy }
     environment:
-      MONGO_DB: ${MONGO_DB}
-    volumes:
-      - ./mongo:/init:ro
-    command: mongosh --quiet --host mongo -u ${MONGO_ROOT_USER} -p ${MONGO_ROOT_PASSWORD} /init/init.js
+      MONGO_DB: ${MONGO_DB:-embers}
+    configs: [init.js, validators.json, gameConfig.json, items.json]
+    command: mongosh --quiet --host mongo -u ${MONGO_ROOT_USER:-admin} -p ${MONGO_ROOT_PASSWORD:-change-me} /init.js
     restart: "no"
 
   redis:
     image: redis:7
     restart: unless-stopped
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-change-me}", "--appendonly", "yes"]
     ports: ["${DB_BIND:-127.0.0.1}:6379:6379"]
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-change-me}", "--no-auth-warning", "ping"]
       interval: 5s
       retries: 30
 
@@ -52,3 +51,1083 @@ volumes:
   mongo-data:
   mongo-config:
   redis-data:
+
+# Fichiers d'init intégrés (les $ sont doublés : $$ = $ littéral pour compose).
+configs:
+  init.js:
+    content: |
+      // Exécuté par le service mongo-init à chaque `docker compose up` : idempotent.
+      // 1) replica set rs0 (requis pour les transactions), 2) collections + validateurs, 3) index, 4) config + catalogue.
+      const fs = require('fs');
+      const load = (f) => JSON.parse(fs.readFileSync(`/$${f}`, 'utf8'));
+
+      try { rs.status(); } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }); }
+      while (!db.hello().isWritablePrimary) sleep(500);
+
+      const d = db.getSiblingDB(process.env.MONGO_DB || 'embers');
+      const existing = d.getCollectionNames();
+      for (const [name, schema] of Object.entries(load('validators.json'))) {
+        const opts = { validator: { $$jsonSchema: schema }, validationLevel: 'strict' };
+        if (existing.includes(name)) d.runCommand({ collMod: name, ...opts });
+        else d.createCollection(name, opts);
+      }
+
+      const DAY = 24 * 3600;
+      d.players.createIndex({ pseudoLower: 1 }, { unique: true });
+      d.players.createIndex({ 'bestScore.value': -1 });
+      d.games.createIndex({ 'players.playerId': 1, endedAt: -1 });
+      d.games.createIndex({ endedAt: -1 });
+      d.games.createIndex({ status: 1 });
+      d.gameRecords.createIndex({ gameId: 1, chunk: 1 }, { unique: true });
+      d.gameRecords.createIndex({ createdAt: 1 }, { expireAfterSeconds: 30 * DAY });
+      d.chatMessages.createIndex({ groupCode: 1, sentAt: 1 });
+      d.chatMessages.createIndex({ sentAt: 1 }, { expireAfterSeconds: 7 * DAY });
+      d.chatMessages.createIndex({ playerId: 1 });
+      d.merchantTransactions.createIndex({ playerId: 1, at: -1 });
+      d.adminActions.createIndex({ at: -1 });
+
+      const now = new Date();
+      for (const [id, data] of Object.entries(load('gameConfig.json'))) {
+        // balance est modifiable par l'admin : on ne l'écrase pas après la première fois.
+        const update = id === 'balance'
+          ? { $$setOnInsert: { data, updatedAt: now, version: 1 } }
+          : { $$set: { data, updatedAt: now }, $$inc: { version: 1 } };
+        d.gameConfig.updateOne({ _id: id }, update, { upsert: true });
+      }
+      const items = load('items.json');
+      for (const item of items) d.items.replaceOne({ _id: item._id }, item, { upsert: true });
+      print(`base $${d.getName()} prête : $${d.getCollectionNames().length} collections, $${items.length} objets`);
+  validators.json:
+    content: |
+      {
+       "players": {
+        "bsonType": "object",
+        "required": [
+         "pseudo",
+         "pseudoLower",
+         "passwordHash",
+         "role",
+         "status",
+         "level",
+         "xp",
+         "gold",
+         "inventory",
+         "equipment",
+         "bestScore",
+         "stats",
+         "version",
+         "createdAt"
+        ],
+        "properties": {
+         "pseudo": {
+          "bsonType": "string",
+          "pattern": "^[A-Za-z0-9_-]{3,16}$$"
+         },
+         "pseudoLower": {
+          "bsonType": "string",
+          "pattern": "^[a-z0-9_-]{3,16}$$"
+         },
+         "passwordHash": {
+          "bsonType": "string"
+         },
+         "role": {
+          "enum": [
+           "player",
+           "admin"
+          ]
+         },
+         "status": {
+          "enum": [
+           "active",
+           "suspended"
+          ]
+         },
+         "suspension": {
+          "oneOf": [
+           {
+            "bsonType": "null"
+           },
+           {
+            "bsonType": "object",
+            "required": [
+             "at",
+             "by",
+             "reason"
+            ]
+           }
+          ]
+         },
+         "introSeen": {
+          "bsonType": "bool"
+         },
+         "level": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 1,
+          "maximum": 20
+         },
+         "xp": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 0
+         },
+         "gold": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 0
+         },
+         "inventory": {
+          "bsonType": "array",
+          "maxItems": 30,
+          "items": {
+           "bsonType": "object",
+           "required": [
+            "slot",
+            "itemId",
+            "qty"
+           ],
+           "additionalProperties": false,
+           "properties": {
+            "slot": {
+             "bsonType": [
+              "int",
+              "long",
+              "double"
+             ],
+             "minimum": 0,
+             "maximum": 29
+            },
+            "itemId": {
+             "bsonType": "string"
+            },
+            "qty": {
+             "bsonType": [
+              "int",
+              "long",
+              "double"
+             ],
+             "minimum": 1,
+             "maximum": 10
+            }
+           }
+          }
+         },
+         "equipment": {
+          "bsonType": "object",
+          "required": [
+           "warrior",
+           "mage",
+           "archer"
+          ],
+          "properties": {
+           "warrior": {
+            "bsonType": "object",
+            "required": [
+             "weapon",
+             "armor"
+            ],
+            "properties": {
+             "weapon": {
+              "oneOf": [
+               {
+                "bsonType": "null"
+               },
+               {
+                "bsonType": "string"
+               }
+              ]
+             },
+             "armor": {
+              "oneOf": [
+               {
+                "bsonType": "null"
+               },
+               {
+                "bsonType": "string"
+               }
+              ]
+             }
+            }
+           },
+           "mage": {
+            "bsonType": "object",
+            "required": [
+             "weapon",
+             "armor"
+            ],
+            "properties": {
+             "weapon": {
+              "oneOf": [
+               {
+                "bsonType": "null"
+               },
+               {
+                "bsonType": "string"
+               }
+              ]
+             },
+             "armor": {
+              "oneOf": [
+               {
+                "bsonType": "null"
+               },
+               {
+                "bsonType": "string"
+               }
+              ]
+             }
+            }
+           },
+           "archer": {
+            "bsonType": "object",
+            "required": [
+             "weapon",
+             "armor"
+            ],
+            "properties": {
+             "weapon": {
+              "oneOf": [
+               {
+                "bsonType": "null"
+               },
+               {
+                "bsonType": "string"
+               }
+              ]
+             },
+             "armor": {
+              "oneOf": [
+               {
+                "bsonType": "null"
+               },
+               {
+                "bsonType": "string"
+               }
+              ]
+             }
+            }
+           }
+          }
+         },
+         "bestScore": {
+          "bsonType": "object",
+          "required": [
+           "value"
+          ],
+          "properties": {
+           "value": {
+            "bsonType": [
+             "int",
+             "long",
+             "double"
+            ],
+            "minimum": 0
+           }
+          }
+         },
+         "version": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 0
+         }
+        }
+       },
+       "items": {
+        "bsonType": "object",
+        "required": [
+         "type",
+         "class",
+         "rarity",
+         "name",
+         "bonus",
+         "value",
+         "stackMax",
+         "buyable",
+         "effect"
+        ],
+        "properties": {
+         "type": {
+          "enum": [
+           "weapon",
+           "armor",
+           "consumable"
+          ]
+         },
+         "class": {
+          "enum": [
+           "warrior",
+           "mage",
+           "archer",
+           null
+          ]
+         },
+         "rarity": {
+          "enum": [
+           "common",
+           "rare",
+           "epic",
+           "legendary"
+          ]
+         },
+         "value": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 0
+         },
+         "stackMax": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 1,
+          "maximum": 10
+         }
+        }
+       },
+       "gameConfig": {
+        "bsonType": "object",
+        "required": [
+         "data",
+         "version",
+         "updatedAt"
+        ]
+       },
+       "games": {
+        "bsonType": "object",
+        "required": [
+         "seed",
+         "groupCode",
+         "instanceId",
+         "status",
+         "currentStep",
+         "startedAt",
+         "steps",
+         "players",
+         "version"
+        ],
+        "properties": {
+         "status": {
+          "enum": [
+           "in_progress",
+           "victory",
+           "defeat"
+          ]
+         },
+         "currentStep": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 0,
+          "maximum": 7
+         },
+         "players": {
+          "bsonType": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+           "bsonType": "object",
+           "required": [
+            "playerId",
+            "pseudo",
+            "class",
+            "score"
+           ],
+           "properties": {
+            "class": {
+             "enum": [
+              "warrior",
+              "mage",
+              "archer"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "gameRecords": {
+        "bsonType": "object",
+        "required": [
+         "gameId",
+         "chunk",
+         "inputs",
+         "createdAt"
+        ],
+        "properties": {
+         "inputs": {
+          "bsonType": "array",
+          "maxItems": 500
+         },
+         "createdAt": {
+          "bsonType": "date"
+         }
+        }
+       },
+       "chatMessages": {
+        "bsonType": "object",
+        "required": [
+         "groupCode",
+         "playerId",
+         "pseudo",
+         "text",
+         "sentAt"
+        ],
+        "properties": {
+         "text": {
+          "bsonType": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "sentAt": {
+          "bsonType": "date"
+         },
+         "playerId": {
+          "bsonType": "objectId"
+         }
+        }
+       },
+       "merchantTransactions": {
+        "bsonType": "object",
+        "required": [
+         "playerId",
+         "kind",
+         "itemId",
+         "qty",
+         "unitPrice",
+         "total",
+         "goldBefore",
+         "goldAfter",
+         "at"
+        ],
+        "properties": {
+         "kind": {
+          "enum": [
+           "buy",
+           "sell"
+          ]
+         },
+         "qty": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 1
+         },
+         "goldAfter": {
+          "bsonType": [
+           "int",
+           "long",
+           "double"
+          ],
+          "minimum": 0
+         }
+        }
+       },
+       "adminActions": {
+        "bsonType": "object",
+        "required": [
+         "adminId",
+         "action",
+         "at"
+        ],
+        "properties": {
+         "action": {
+          "enum": [
+           "suspend",
+           "unsuspend",
+           "setParam"
+          ]
+         }
+        }
+       }
+      }
+  gameConfig.json:
+    content: |
+      {
+        "classes": {
+          "moveSpeed": 4,
+          "list": {
+            "warrior": {
+              "name": "Guerrier",
+              "base": { "hp": 120, "att": 10, "def": 6 },
+              "growth": { "hp": 12, "att": 1, "def": 0.5 },
+              "basic": { "kind": "melee", "range": 1.5, "mult": 1, "cooldown": 0.6 },
+              "skills": [
+                { "id": "power_strike", "name": "Coup puissant", "kind": "arc", "arcDeg": 90, "range": 1.5, "mult": 2, "cooldown": 6, "level": 1 },
+                { "id": "war_cry", "name": "Cri de guerre", "kind": "buff_group", "damageTakenMult": 0.7, "duration": 5, "cooldown": 15, "level": 5 }
+              ]
+            },
+            "mage": {
+              "name": "Mage",
+              "base": { "hp": 70, "att": 14, "def": 2 },
+              "growth": { "hp": 6, "att": 1.5, "def": 0.25 },
+              "basic": { "kind": "projectile", "range": 7, "mult": 0.9, "cooldown": 0.8 },
+              "skills": [
+                { "id": "fireball", "name": "Boule de feu", "kind": "explosion", "radius": 2, "range": 7, "mult": 1.8, "cooldown": 5, "level": 1 },
+                { "id": "arcane_shield", "name": "Bouclier arcanique", "kind": "shield", "absorbPctMaxHp": 0.25, "duration": 6, "cooldown": 14, "level": 5 }
+              ]
+            },
+            "archer": {
+              "name": "Archer",
+              "base": { "hp": 90, "att": 12, "def": 3 },
+              "growth": { "hp": 9, "att": 1.25, "def": 0.35 },
+              "basic": { "kind": "projectile", "range": 8, "mult": 0.9, "cooldown": 0.7 },
+              "skills": [
+                { "id": "precise_shot", "name": "Tir précis", "kind": "piercing", "targets": 1, "range": 8, "mult": 2, "cooldown": 4, "level": 1 },
+                { "id": "arrow_rain", "name": "Pluie de flèches", "kind": "rain", "impacts": 3, "interval": 1, "radius": 3, "range": 8, "mult": 1.2, "cooldown": 12, "level": 5 }
+              ]
+            }
+          }
+        },
+        "enemies": {
+          "aggroRange": 10,
+          "list": {
+            "melee": { "hp": 40, "att": 12, "def": 3, "range": 1.2, "cooldown": 1.2, "xp": 15, "gold": 5, "names": { "green": "Loup", "ember": "Brûlegriffe" } },
+            "ranged": { "hp": 30, "att": 10, "def": 1, "range": 6, "keepDistance": [4, 6], "cooldown": 2, "xp": 20, "gold": 7, "names": { "green": "Gobelin lanceur", "ember": "Archer cendré" } },
+            "support": { "hp": 35, "att": 6, "def": 2, "range": 5, "cooldown": 3, "healPct": 0.15, "xp": 25, "gold": 10, "names": { "green": "Chaman", "ember": "Prêtre des cendres" } }
+          },
+          "rooms": [
+            { "melee": 4, "ranged": 2, "support": 0 },
+            { "melee": 4, "ranged": 3, "support": 1 },
+            { "melee": 4, "ranged": 4, "support": 2 },
+            { "melee": 5, "ranged": 4, "support": 3 }
+          ]
+        },
+        "bosses": {
+          "spider": {
+            "name": "Araignée géante", "hp": 500, "att": 18, "def": 5, "xp": 150, "gold": 100,
+            "attacks": [
+              { "id": "leap", "mult": 1.2, "interval": 6, "telegraph": 1 },
+              { "id": "web", "mult": 0.5, "interval": 4, "slowPct": 0.5, "slowDuration": 2 },
+              { "id": "spawn", "interval": 15, "count": 2, "enemy": "melee" }
+            ]
+          },
+          "guardian": {
+            "name": "Gardien des Braises", "hp": 800, "att": 25, "def": 8, "xp": 300, "gold": 200,
+            "hpMultByPlayers": { "1": 1, "2": 1.5, "3": 2, "4": 2.5 },
+            "phase2Below": 0.5, "phase2SpeedMult": 1.3,
+            "phases": {
+              "1": [
+                { "id": "charge", "mult": 1, "interval": 5 },
+                { "id": "ember_volley", "mult": 0.6, "interval": 4, "projectiles": 3 }
+              ],
+              "2": [
+                { "id": "charge", "mult": 1, "interval": 4 },
+                { "id": "fire_nova", "mult": 1.5, "interval": 8, "telegraph": 1.5 },
+                { "id": "summon", "interval": 15, "count": 2, "enemy": "melee" }
+              ]
+            }
+          }
+        },
+        "dungeon": {
+          "tilePx": 64,
+          "steps": [
+            { "index": 0, "kind": "room", "zone": "green", "w": 40, "h": 30, "room": 1 },
+            { "index": 1, "kind": "room", "zone": "green", "w": 40, "h": 30, "room": 2 },
+            { "index": 2, "kind": "boss", "zone": "green", "w": 24, "h": 18, "boss": "spider" },
+            { "index": 3, "kind": "upgrade" },
+            { "index": 4, "kind": "room", "zone": "ember", "w": 40, "h": 30, "room": 3 },
+            { "index": 5, "kind": "room", "zone": "ember", "w": 40, "h": 30, "room": 4 },
+            { "index": 6, "kind": "boss", "zone": "ember", "w": 24, "h": 18, "boss": "guardian" }
+          ],
+          "roomFactorPerRoom": 0.3,
+          "obstacles": { "min": 8, "max": 16 },
+          "downedReturnHpPct": 0.5
+        },
+        "upgrades": {
+          "choiceSec": 20,
+          "list": {
+            "warrior": [
+              { "id": "rempart", "name": "Rempart", "kind": "defense", "maxHpMult": 1.25 },
+              { "id": "fureur", "name": "Fureur", "kind": "cadence", "skill": "power_strike", "cooldown": 4 },
+              { "id": "tourbillon", "name": "Tourbillon", "kind": "zone", "skill": "power_strike", "arcDeg": 180 }
+            ],
+            "mage": [
+              { "id": "robe_renforcee", "name": "Robe renforcée", "kind": "defense", "maxHpMult": 1.3 },
+              { "id": "concentration", "name": "Concentration", "kind": "cadence", "skill": "fireball", "cooldown": 3.5 },
+              { "id": "brasier", "name": "Brasier", "kind": "zone", "skill": "fireball", "radius": 3 }
+            ],
+            "archer": [
+              { "id": "pas_leger", "name": "Pas léger", "kind": "mobility", "speedMult": 1.2 },
+              { "id": "tir_rapide", "name": "Tir rapide", "kind": "cadence", "skill": "basic", "cooldown": 0.5 },
+              { "id": "fleche_percante", "name": "Flèche perçante", "kind": "zone", "skill": "precise_shot", "targets": "line" }
+            ]
+          }
+        },
+        "loot": {
+          "choiceAfterSteps": [0, 2, 5], "choices": 3, "choiceSec": 20,
+          "rarity": { "rare": 0.6, "epic": 0.3, "legendary": 0.1 },
+          "runItems": [
+            { "id": "run_ember_ring", "name": "Anneau de braise", "class": null, "rarity": "rare", "bonus": { "att": 5, "def": 0, "hp": 0 } },
+            { "id": "run_iron_skin", "name": "Peau de fer", "class": null, "rarity": "rare", "bonus": { "att": 0, "def": 5, "hp": 0 } },
+            { "id": "run_oak_heart", "name": "Cœur de chêne", "class": null, "rarity": "rare", "bonus": { "att": 0, "def": 0, "hp": 40 } },
+            { "id": "run_war_banner", "name": "Étendard de guerre", "class": null, "rarity": "epic", "bonus": { "att": 6, "def": 0, "hp": 30 } },
+            { "id": "run_aegis", "name": "Égide ancienne", "class": null, "rarity": "epic", "bonus": { "att": 0, "def": 6, "hp": 40 } },
+            { "id": "run_phoenix_feather", "name": "Plume de phénix", "class": null, "rarity": "legendary", "bonus": { "att": 8, "def": 4, "hp": 60 } },
+            { "id": "run_berserk_axe", "name": "Hache du berserker", "class": "warrior", "rarity": "epic", "bonus": { "att": 14, "def": 0, "hp": 0 } },
+            { "id": "run_titan_plate", "name": "Plaques du titan", "class": "warrior", "rarity": "legendary", "bonus": { "att": 0, "def": 12, "hp": 80 } },
+            { "id": "run_storm_orb", "name": "Orbe de tempête", "class": "mage", "rarity": "epic", "bonus": { "att": 16, "def": 0, "hp": 0 } },
+            { "id": "run_star_tome", "name": "Grimoire des astres", "class": "mage", "rarity": "legendary", "bonus": { "att": 20, "def": 0, "hp": 30 } },
+            { "id": "run_falcon_bow", "name": "Arc du faucon", "class": "archer", "rarity": "epic", "bonus": { "att": 14, "def": 0, "hp": 0 } },
+            { "id": "run_shadow_cloak", "name": "Cape d'ombre", "class": "archer", "rarity": "legendary", "bonus": { "att": 10, "def": 6, "hp": 40 } }
+          ],
+          "inventorySlots": 30, "sellRatio": 0.4
+        },
+        "progression": { "maxLevel": 20, "xpPerLevelSq": 100, "roomClearXp": 50, "skill2Level": 5 },
+        "score": { "perKill": 10, "perStep": 100, "guardianBonus": 500, "perSecondPenalty": 0.5 },
+        "balance": {
+          "multiplicateurDegats": 1.0,
+          "multiplicateurXP": 1.0,
+          "multiplicateurButinRare": 1.0,
+          "multiplicateurPVEnnemis": 1.0,
+          "pvEnnemisParJoueurSupp": 0.5,
+          "soinEntreSalles": 0.3
+        }
+      }
+  items.json:
+    content: |
+      [
+       {
+        "_id": "sword_iron",
+        "type": "weapon",
+        "class": "warrior",
+        "rarity": "common",
+        "name": "Épée en fer",
+        "bonus": {
+         "att": 4,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 50,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "sword_steel",
+        "type": "weapon",
+        "class": "warrior",
+        "rarity": "rare",
+        "name": "Épée d'acier",
+        "bonus": {
+         "att": 6,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 150,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "sword_rune",
+        "type": "weapon",
+        "class": "warrior",
+        "rarity": "epic",
+        "name": "Épée runique",
+        "bonus": {
+         "att": 8,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 400,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "sword_ember",
+        "type": "weapon",
+        "class": "warrior",
+        "rarity": "legendary",
+        "name": "Lame des Braises",
+        "bonus": {
+         "att": 12,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 1000,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "staff_oak",
+        "type": "weapon",
+        "class": "mage",
+        "rarity": "common",
+        "name": "Bâton de chêne",
+        "bonus": {
+         "att": 5,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 50,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "staff_crystal",
+        "type": "weapon",
+        "class": "mage",
+        "rarity": "rare",
+        "name": "Bâton de cristal",
+        "bonus": {
+         "att": 8,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 150,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "staff_arcane",
+        "type": "weapon",
+        "class": "mage",
+        "rarity": "epic",
+        "name": "Bâton arcanique",
+        "bonus": {
+         "att": 10,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 400,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "scepter_aldor",
+        "type": "weapon",
+        "class": "mage",
+        "rarity": "legendary",
+        "name": "Sceptre d'Aldor",
+        "bonus": {
+         "att": 15,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 1000,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "bow_short",
+        "type": "weapon",
+        "class": "archer",
+        "rarity": "common",
+        "name": "Arc court",
+        "bonus": {
+         "att": 4,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 50,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "bow_long",
+        "type": "weapon",
+        "class": "archer",
+        "rarity": "rare",
+        "name": "Arc long",
+        "bonus": {
+         "att": 6,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 150,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "bow_wind",
+        "type": "weapon",
+        "class": "archer",
+        "rarity": "epic",
+        "name": "Arc des vents",
+        "bonus": {
+         "att": 8,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 400,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "bow_dawn",
+        "type": "weapon",
+        "class": "archer",
+        "rarity": "legendary",
+        "name": "Arc de l'Aube ardente",
+        "bonus": {
+         "att": 12,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 1000,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "armor_chain",
+        "type": "armor",
+        "class": "warrior",
+        "rarity": "common",
+        "name": "Cotte de mailles",
+        "bonus": {
+         "att": 0,
+         "def": 4,
+         "hp": 20
+        },
+        "value": 40,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "armor_steel",
+        "type": "armor",
+        "class": "warrior",
+        "rarity": "rare",
+        "name": "Plastron d'acier",
+        "bonus": {
+         "att": 0,
+         "def": 6,
+         "hp": 30
+        },
+        "value": 120,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "armor_rune",
+        "type": "armor",
+        "class": "warrior",
+        "rarity": "epic",
+        "name": "Armure runique",
+        "bonus": {
+         "att": 0,
+         "def": 8,
+         "hp": 40
+        },
+        "value": 320,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "armor_phoenix",
+        "type": "armor",
+        "class": "warrior",
+        "rarity": "legendary",
+        "name": "Armure du Phénix",
+        "bonus": {
+         "att": 0,
+         "def": 12,
+         "hp": 60
+        },
+        "value": 800,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "robe_linen",
+        "type": "armor",
+        "class": "mage",
+        "rarity": "common",
+        "name": "Robe de lin",
+        "bonus": {
+         "att": 1,
+         "def": 1,
+         "hp": 10
+        },
+        "value": 40,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "robe_embroidered",
+        "type": "armor",
+        "class": "mage",
+        "rarity": "rare",
+        "name": "Robe brodée",
+        "bonus": {
+         "att": 2,
+         "def": 2,
+         "hp": 15
+        },
+        "value": 120,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "robe_arcane",
+        "type": "armor",
+        "class": "mage",
+        "rarity": "epic",
+        "name": "Robe arcanique",
+        "bonus": {
+         "att": 2,
+         "def": 2,
+         "hp": 20
+        },
+        "value": 320,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "robe_ashes",
+        "type": "armor",
+        "class": "mage",
+        "rarity": "legendary",
+        "name": "Robe des Cendres",
+        "bonus": {
+         "att": 3,
+         "def": 3,
+         "hp": 30
+        },
+        "value": 800,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "leather_vest",
+        "type": "armor",
+        "class": "archer",
+        "rarity": "common",
+        "name": "Veste de cuir",
+        "bonus": {
+         "att": 0,
+         "def": 2,
+         "hp": 15
+        },
+        "value": 40,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "leather_reinforced",
+        "type": "armor",
+        "class": "archer",
+        "rarity": "rare",
+        "name": "Cuir renforcé",
+        "bonus": {
+         "att": 0,
+         "def": 3,
+         "hp": 23
+        },
+        "value": 120,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "leather_scale",
+        "type": "armor",
+        "class": "archer",
+        "rarity": "epic",
+        "name": "Cuir d'écailles",
+        "bonus": {
+         "att": 0,
+         "def": 4,
+         "hp": 30
+        },
+        "value": 320,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "cloak_hunter",
+        "type": "armor",
+        "class": "archer",
+        "rarity": "legendary",
+        "name": "Manteau du Chasseur",
+        "bonus": {
+         "att": 0,
+         "def": 6,
+         "hp": 45
+        },
+        "value": 800,
+        "stackMax": 1,
+        "buyable": true,
+        "effect": null
+       },
+       {
+        "_id": "potion_heal",
+        "type": "consumable",
+        "class": null,
+        "rarity": "common",
+        "name": "Potion de soin",
+        "bonus": {
+         "att": 0,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 20,
+        "stackMax": 10,
+        "buyable": true,
+        "effect": {
+         "kind": "heal",
+         "pct": 0.4,
+         "cooldownSec": 10
+        }
+       },
+       {
+        "_id": "elixir_strength",
+        "type": "consumable",
+        "class": null,
+        "rarity": "common",
+        "name": "Élixir de force",
+        "bonus": {
+         "att": 0,
+         "def": 0,
+         "hp": 0
+        },
+        "value": 35,
+        "stackMax": 10,
+        "buyable": true,
+        "effect": {
+         "kind": "strength",
+         "pct": 0.25,
+         "durationSec": 15
+        }
+       }
+      ]
