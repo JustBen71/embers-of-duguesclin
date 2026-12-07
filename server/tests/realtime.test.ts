@@ -1,5 +1,5 @@
 /** Parcours Socket.IO complet sur une instance : salon → lancement → instantanés → chat → coupure. */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { io as ioClient, Socket } from 'socket.io-client';
 import { col } from '../src/db/mongo';
 import { keys } from '../src/db/keys';
@@ -81,7 +81,8 @@ describe('salon et partie (Socket.IO)', () => {
     expect((await got).text).toBe('On y va !');
     for (let i = 0; i < 5; i++) a.s.emit('chat:send', { text: `spam ${i}` });
     expect((await once(a.s, 'error', (e) => e.code === 'RATE_LIMITED')).code).toBe('RATE_LIMITED');
-    expect(await col.chatMessages().countDocuments({ groupCode: created.code })).toBe(5);
+    // Le refus du 6ᵉ peut arriver avant la fin des insertions 2 à 5 : on attend qu'elles aboutissent.
+    await vi.waitFor(async () => expect(await col.chatMessages().countDocuments({ groupCode: created.code })).toBe(5));
 
     // Coupure de B : marqué déconnecté, clé reconnect posée ; retour → game:start renvoyé.
     const status = once(a.s, 'player:status', (d) => d.pid === b.pid && d.status === 'disconnected');
