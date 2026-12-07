@@ -17,7 +17,7 @@ Ce README est le cahier des charges complet destiné à l'agent (ou au développ
    - MongoDB (27017) et Redis (6379) restent sur le réseau Docker interne, jamais publiés sur l'hôte ;
    - MongoDB avec authentification, Redis avec mot de passe (`requirepass`) ;
    - tous les secrets dans `.env` (jamais commité), un `.env.example` est fourni.
-5. **Assets graphiques** : le pack *Tiny Swords* est sous licence interdisant la redistribution. Ne rien télécharger : utiliser des formes géométriques ou sprites générés comme **placeholders**, chargés depuis `client/public/assets/`. Le dossier `client/public/assets/licensed/` est dans `.gitignore` ; l'équipe y déposera le pack plus tard. Le code doit fonctionner avec ou sans ce dossier.
+5. **Assets graphiques** : pack *Tiny Swords* (Pixel Frog, version « old » sous licence CC0). `tools/assets/tiny-swords.sh` le télécharge depuis itch.io, découpe les planches (ImageMagick) et écrit `client/public/assets/licensed/` + `manifest.json` (dossier ignoré par git ; relancer le script sur chaque poste, puis `docker compose up -d --build nginx`). Sans ce dossier, le client retombe sur des formes générées (placeholders).
 6. **Git** : un commit par étape terminée, messages clairs. Le dépôt doit rester privé.
 7. À la fin de chaque phase, mettre à jour la section « État d'avancement » en bas de ce fichier.
 

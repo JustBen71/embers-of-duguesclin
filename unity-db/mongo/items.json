@@ -1,0 +1,426 @@
+[
+ {
+  "_id": "sword_iron",
+  "type": "weapon",
+  "class": "warrior",
+  "rarity": "common",
+  "name": "Épée en fer",
+  "bonus": {
+   "att": 4,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 50,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "sword_steel",
+  "type": "weapon",
+  "class": "warrior",
+  "rarity": "rare",
+  "name": "Épée d'acier",
+  "bonus": {
+   "att": 6,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 150,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "sword_rune",
+  "type": "weapon",
+  "class": "warrior",
+  "rarity": "epic",
+  "name": "Épée runique",
+  "bonus": {
+   "att": 8,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 400,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "sword_ember",
+  "type": "weapon",
+  "class": "warrior",
+  "rarity": "legendary",
+  "name": "Lame des Braises",
+  "bonus": {
+   "att": 12,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 1000,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "staff_oak",
+  "type": "weapon",
+  "class": "mage",
+  "rarity": "common",
+  "name": "Bâton de chêne",
+  "bonus": {
+   "att": 5,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 50,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "staff_crystal",
+  "type": "weapon",
+  "class": "mage",
+  "rarity": "rare",
+  "name": "Bâton de cristal",
+  "bonus": {
+   "att": 8,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 150,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "staff_arcane",
+  "type": "weapon",
+  "class": "mage",
+  "rarity": "epic",
+  "name": "Bâton arcanique",
+  "bonus": {
+   "att": 10,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 400,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "scepter_aldor",
+  "type": "weapon",
+  "class": "mage",
+  "rarity": "legendary",
+  "name": "Sceptre d'Aldor",
+  "bonus": {
+   "att": 15,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 1000,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "bow_short",
+  "type": "weapon",
+  "class": "archer",
+  "rarity": "common",
+  "name": "Arc court",
+  "bonus": {
+   "att": 4,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 50,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "bow_long",
+  "type": "weapon",
+  "class": "archer",
+  "rarity": "rare",
+  "name": "Arc long",
+  "bonus": {
+   "att": 6,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 150,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "bow_wind",
+  "type": "weapon",
+  "class": "archer",
+  "rarity": "epic",
+  "name": "Arc des vents",
+  "bonus": {
+   "att": 8,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 400,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "bow_dawn",
+  "type": "weapon",
+  "class": "archer",
+  "rarity": "legendary",
+  "name": "Arc de l'Aube ardente",
+  "bonus": {
+   "att": 12,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 1000,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "armor_chain",
+  "type": "armor",
+  "class": "warrior",
+  "rarity": "common",
+  "name": "Cotte de mailles",
+  "bonus": {
+   "att": 0,
+   "def": 4,
+   "hp": 20
+  },
+  "value": 40,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "armor_steel",
+  "type": "armor",
+  "class": "warrior",
+  "rarity": "rare",
+  "name": "Plastron d'acier",
+  "bonus": {
+   "att": 0,
+   "def": 6,
+   "hp": 30
+  },
+  "value": 120,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "armor_rune",
+  "type": "armor",
+  "class": "warrior",
+  "rarity": "epic",
+  "name": "Armure runique",
+  "bonus": {
+   "att": 0,
+   "def": 8,
+   "hp": 40
+  },
+  "value": 320,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "armor_phoenix",
+  "type": "armor",
+  "class": "warrior",
+  "rarity": "legendary",
+  "name": "Armure du Phénix",
+  "bonus": {
+   "att": 0,
+   "def": 12,
+   "hp": 60
+  },
+  "value": 800,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "robe_linen",
+  "type": "armor",
+  "class": "mage",
+  "rarity": "common",
+  "name": "Robe de lin",
+  "bonus": {
+   "att": 1,
+   "def": 1,
+   "hp": 10
+  },
+  "value": 40,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "robe_embroidered",
+  "type": "armor",
+  "class": "mage",
+  "rarity": "rare",
+  "name": "Robe brodée",
+  "bonus": {
+   "att": 2,
+   "def": 2,
+   "hp": 15
+  },
+  "value": 120,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "robe_arcane",
+  "type": "armor",
+  "class": "mage",
+  "rarity": "epic",
+  "name": "Robe arcanique",
+  "bonus": {
+   "att": 2,
+   "def": 2,
+   "hp": 20
+  },
+  "value": 320,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "robe_ashes",
+  "type": "armor",
+  "class": "mage",
+  "rarity": "legendary",
+  "name": "Robe des Cendres",
+  "bonus": {
+   "att": 3,
+   "def": 3,
+   "hp": 30
+  },
+  "value": 800,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "leather_vest",
+  "type": "armor",
+  "class": "archer",
+  "rarity": "common",
+  "name": "Veste de cuir",
+  "bonus": {
+   "att": 0,
+   "def": 2,
+   "hp": 15
+  },
+  "value": 40,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "leather_reinforced",
+  "type": "armor",
+  "class": "archer",
+  "rarity": "rare",
+  "name": "Cuir renforcé",
+  "bonus": {
+   "att": 0,
+   "def": 3,
+   "hp": 23
+  },
+  "value": 120,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "leather_scale",
+  "type": "armor",
+  "class": "archer",
+  "rarity": "epic",
+  "name": "Cuir d'écailles",
+  "bonus": {
+   "att": 0,
+   "def": 4,
+   "hp": 30
+  },
+  "value": 320,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "cloak_hunter",
+  "type": "armor",
+  "class": "archer",
+  "rarity": "legendary",
+  "name": "Manteau du Chasseur",
+  "bonus": {
+   "att": 0,
+   "def": 6,
+   "hp": 45
+  },
+  "value": 800,
+  "stackMax": 1,
+  "buyable": true,
+  "effect": null
+ },
+ {
+  "_id": "potion_heal",
+  "type": "consumable",
+  "class": null,
+  "rarity": "common",
+  "name": "Potion de soin",
+  "bonus": {
+   "att": 0,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 20,
+  "stackMax": 10,
+  "buyable": true,
+  "effect": {
+   "kind": "heal",
+   "pct": 0.4,
+   "cooldownSec": 10
+  }
+ },
+ {
+  "_id": "elixir_strength",
+  "type": "consumable",
+  "class": null,
+  "rarity": "common",
+  "name": "Élixir de force",
+  "bonus": {
+   "att": 0,
+   "def": 0,
+   "hp": 0
+  },
+  "value": 35,
+  "stackMax": 10,
+  "buyable": true,
+  "effect": {
+   "kind": "strength",
+   "pct": 0.25,
+   "durationSec": 15
+  }
+ }
+]

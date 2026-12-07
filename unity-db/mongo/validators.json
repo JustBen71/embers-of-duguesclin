@@ -1,0 +1,461 @@
+{
+ "players": {
+  "bsonType": "object",
+  "required": [
+   "pseudo",
+   "pseudoLower",
+   "passwordHash",
+   "role",
+   "status",
+   "level",
+   "xp",
+   "gold",
+   "inventory",
+   "equipment",
+   "bestScore",
+   "stats",
+   "version",
+   "createdAt"
+  ],
+  "properties": {
+   "pseudo": {
+    "bsonType": "string",
+    "pattern": "^[A-Za-z0-9_-]{3,16}$"
+   },
+   "pseudoLower": {
+    "bsonType": "string",
+    "pattern": "^[a-z0-9_-]{3,16}$"
+   },
+   "passwordHash": {
+    "bsonType": "string"
+   },
+   "role": {
+    "enum": [
+     "player",
+     "admin"
+    ]
+   },
+   "status": {
+    "enum": [
+     "active",
+     "suspended"
+    ]
+   },
+   "suspension": {
+    "oneOf": [
+     {
+      "bsonType": "null"
+     },
+     {
+      "bsonType": "object",
+      "required": [
+       "at",
+       "by",
+       "reason"
+      ]
+     }
+    ]
+   },
+   "introSeen": {
+    "bsonType": "bool"
+   },
+   "level": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 1,
+    "maximum": 20
+   },
+   "xp": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 0
+   },
+   "gold": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 0
+   },
+   "inventory": {
+    "bsonType": "array",
+    "maxItems": 30,
+    "items": {
+     "bsonType": "object",
+     "required": [
+      "slot",
+      "itemId",
+      "qty"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "slot": {
+       "bsonType": [
+        "int",
+        "long",
+        "double"
+       ],
+       "minimum": 0,
+       "maximum": 29
+      },
+      "itemId": {
+       "bsonType": "string"
+      },
+      "qty": {
+       "bsonType": [
+        "int",
+        "long",
+        "double"
+       ],
+       "minimum": 1,
+       "maximum": 10
+      }
+     }
+    }
+   },
+   "equipment": {
+    "bsonType": "object",
+    "required": [
+     "warrior",
+     "mage",
+     "archer"
+    ],
+    "properties": {
+     "warrior": {
+      "bsonType": "object",
+      "required": [
+       "weapon",
+       "armor"
+      ],
+      "properties": {
+       "weapon": {
+        "oneOf": [
+         {
+          "bsonType": "null"
+         },
+         {
+          "bsonType": "string"
+         }
+        ]
+       },
+       "armor": {
+        "oneOf": [
+         {
+          "bsonType": "null"
+         },
+         {
+          "bsonType": "string"
+         }
+        ]
+       }
+      }
+     },
+     "mage": {
+      "bsonType": "object",
+      "required": [
+       "weapon",
+       "armor"
+      ],
+      "properties": {
+       "weapon": {
+        "oneOf": [
+         {
+          "bsonType": "null"
+         },
+         {
+          "bsonType": "string"
+         }
+        ]
+       },
+       "armor": {
+        "oneOf": [
+         {
+          "bsonType": "null"
+         },
+         {
+          "bsonType": "string"
+         }
+        ]
+       }
+      }
+     },
+     "archer": {
+      "bsonType": "object",
+      "required": [
+       "weapon",
+       "armor"
+      ],
+      "properties": {
+       "weapon": {
+        "oneOf": [
+         {
+          "bsonType": "null"
+         },
+         {
+          "bsonType": "string"
+         }
+        ]
+       },
+       "armor": {
+        "oneOf": [
+         {
+          "bsonType": "null"
+         },
+         {
+          "bsonType": "string"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "bestScore": {
+    "bsonType": "object",
+    "required": [
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "bsonType": [
+       "int",
+       "long",
+       "double"
+      ],
+      "minimum": 0
+     }
+    }
+   },
+   "version": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 0
+   }
+  }
+ },
+ "items": {
+  "bsonType": "object",
+  "required": [
+   "type",
+   "class",
+   "rarity",
+   "name",
+   "bonus",
+   "value",
+   "stackMax",
+   "buyable",
+   "effect"
+  ],
+  "properties": {
+   "type": {
+    "enum": [
+     "weapon",
+     "armor",
+     "consumable"
+    ]
+   },
+   "class": {
+    "enum": [
+     "warrior",
+     "mage",
+     "archer",
+     null
+    ]
+   },
+   "rarity": {
+    "enum": [
+     "common",
+     "rare",
+     "epic",
+     "legendary"
+    ]
+   },
+   "value": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 0
+   },
+   "stackMax": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 1,
+    "maximum": 10
+   }
+  }
+ },
+ "gameConfig": {
+  "bsonType": "object",
+  "required": [
+   "data",
+   "version",
+   "updatedAt"
+  ]
+ },
+ "games": {
+  "bsonType": "object",
+  "required": [
+   "seed",
+   "groupCode",
+   "instanceId",
+   "status",
+   "currentStep",
+   "startedAt",
+   "steps",
+   "players",
+   "version"
+  ],
+  "properties": {
+   "status": {
+    "enum": [
+     "in_progress",
+     "victory",
+     "defeat"
+    ]
+   },
+   "currentStep": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 0,
+    "maximum": 7
+   },
+   "players": {
+    "bsonType": "array",
+    "minItems": 1,
+    "maxItems": 4,
+    "items": {
+     "bsonType": "object",
+     "required": [
+      "playerId",
+      "pseudo",
+      "class",
+      "score"
+     ],
+     "properties": {
+      "class": {
+       "enum": [
+        "warrior",
+        "mage",
+        "archer"
+       ]
+      }
+     }
+    }
+   }
+  }
+ },
+ "gameRecords": {
+  "bsonType": "object",
+  "required": [
+   "gameId",
+   "chunk",
+   "inputs",
+   "createdAt"
+  ],
+  "properties": {
+   "inputs": {
+    "bsonType": "array",
+    "maxItems": 500
+   },
+   "createdAt": {
+    "bsonType": "date"
+   }
+  }
+ },
+ "chatMessages": {
+  "bsonType": "object",
+  "required": [
+   "groupCode",
+   "playerId",
+   "pseudo",
+   "text",
+   "sentAt"
+  ],
+  "properties": {
+   "text": {
+    "bsonType": "string",
+    "minLength": 1,
+    "maxLength": 200
+   },
+   "sentAt": {
+    "bsonType": "date"
+   },
+   "playerId": {
+    "bsonType": "objectId"
+   }
+  }
+ },
+ "merchantTransactions": {
+  "bsonType": "object",
+  "required": [
+   "playerId",
+   "kind",
+   "itemId",
+   "qty",
+   "unitPrice",
+   "total",
+   "goldBefore",
+   "goldAfter",
+   "at"
+  ],
+  "properties": {
+   "kind": {
+    "enum": [
+     "buy",
+     "sell"
+    ]
+   },
+   "qty": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 1
+   },
+   "goldAfter": {
+    "bsonType": [
+     "int",
+     "long",
+     "double"
+    ],
+    "minimum": 0
+   }
+  }
+ },
+ "adminActions": {
+  "bsonType": "object",
+  "required": [
+   "adminId",
+   "action",
+   "at"
+  ],
+  "properties": {
+   "action": {
+    "enum": [
+     "suspend",
+     "unsuspend",
+     "setParam"
+    ]
+   }
+  }
+ }
+}

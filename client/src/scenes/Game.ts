@@ -38,7 +38,7 @@ export class Game extends Phaser.Scene {
   private interp = new Interpolator(100);
   private world!: Phaser.GameObjects.Container;
   private door!: Phaser.GameObjects.Rectangle;
-  private sprites = new Map<string | number, Phaser.GameObjects.Image>();
+  private sprites = new Map<string | number, Phaser.GameObjects.Sprite>();
   private labels = new Map<string, Phaser.GameObjects.Text>();
   private bars!: Phaser.GameObjects.Graphics;
   private fx!: Phaser.GameObjects.Graphics;
@@ -328,11 +328,20 @@ export class Game extends Phaser.Scene {
   private sprite(id: string | number, key: string, sizeTiles: number) {
     let s = this.sprites.get(id);
     if (!s) {
-      s = this.add.image(0, 0, key).setDepth(10);
+      s = this.add.sprite(0, 0, key).setDepth(10);
       s.setDisplaySize(this.toPx(sizeTiles), this.toPx(sizeTiles) * (s.height / s.width));
       this.sprites.set(id, s);
     }
     return s;
+  }
+
+  /** Déplace le sprite ; si sa planche est animée, joue course/repos et l'oriente selon le mouvement. */
+  private moveTo(s: Phaser.GameObjects.Sprite, key: string, x: number, y: number) {
+    const dx = x - s.x, moving = Math.abs(dx) + Math.abs(y - s.y) > 0.3;
+    if (Math.abs(dx) > 0.3) s.setFlipX(dx < 0);
+    const anim = `${key}:${moving ? 'run' : 'idle'}`;
+    if (this.anims.exists(anim)) s.play(anim, true);
+    s.setPosition(x, y);
   }
 
   update(_time: number, delta: number) {
@@ -351,10 +360,12 @@ export class Game extends Phaser.Scene {
 
     for (const p of this.interp.sample<any>('players')) {
       const info = this.roster.get(p.id);
-      const s = this.sprite(p.id, info?.class ?? 'warrior', 0.75);
+      const key = info?.class ?? 'warrior';
+      const s = this.sprite(p.id, key, 0.75);
       const mine = p.id === this.me;
       const x = mine && p.state === 'alive' ? myX : p.x, y = mine && p.state === 'alive' ? myY : p.y;
-      s.setPosition(this.toPx(x), this.toPx(y)).setAlpha(p.state === 'alive' ? 1 : 0.35).setDepth(mine ? 12 : 11);
+      this.moveTo(s, key, this.toPx(x), this.toPx(y));
+      s.setAlpha(p.state === 'alive' ? 1 : 0.35).setDepth(mine ? 12 : 11);
       if (p.state === 'down') s.setAngle(90); else s.setAngle(0);
       let label = this.labels.get(p.id);
       if (!label) {
@@ -369,8 +380,9 @@ export class Game extends Phaser.Scene {
     this.bars.clear();
     for (const e of this.interp.sample<any>('enemies')) {
       const boss = e.kind === 'spider' || e.kind === 'guardian';
-      const s = this.sprite(e.id, boss ? e.kind : `${e.kind}_${this.room.zone}`, e.r * 2.4);
-      s.setPosition(this.toPx(e.x), this.toPx(e.y));
+      const key = boss ? e.kind : `${e.kind}_${this.room.zone}`;
+      const s = this.sprite(e.id, key, e.r * 2.4);
+      this.moveTo(s, key, this.toPx(e.x), this.toPx(e.y));
       const wind = this.windups.get(e.id);
       if (wind && wind > now) s.setTint(Math.floor(now / 80) % 2 ? 0xff3030 : 0xffffff);
       else if (wind) { s.clearTint(); this.windups.delete(e.id); }

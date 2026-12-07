@@ -4,15 +4,25 @@ export const TILE = 64;
 
 /**
  * Textures de remplacement générées. Si client/public/assets/licensed/manifest.json existe
- * (pack Tiny Swords déposé par l'équipe), ses images sont chargées sous les mêmes clés et prennent le dessus.
+ * (pack Tiny Swords importé par tools/assets/tiny-swords.sh), ses images sont chargées sous les mêmes clés et prennent le dessus.
+ * Une entrée objet est une planche animée : animations `${clé}:idle` et `${clé}:run`.
  */
+type Sheet = { file: string; size: number; idle: [number, number]; run: [number, number] };
 export async function loadLicensed(scene: Phaser.Scene) {
   try {
     const r = await fetch('assets/licensed/manifest.json');
     if (!r.ok) return;
-    const manifest = (await r.json()) as Record<string, string>;
-    for (const [key, file] of Object.entries(manifest)) scene.load.image(key, `assets/licensed/${file}`);
+    const manifest = (await r.json()) as Record<string, string | Sheet>;
+    for (const [key, v] of Object.entries(manifest)) {
+      if (typeof v === 'string') scene.load.image(key, `assets/licensed/${v}`);
+      else scene.load.spritesheet(key, `assets/licensed/${v.file}`, { frameWidth: v.size, frameHeight: v.size });
+    }
     await new Promise<void>((ok) => { scene.load.once('complete', () => ok()); scene.load.start(); });
+    for (const [key, v] of Object.entries(manifest)) {
+      if (typeof v === 'string') continue;
+      for (const a of ['idle', 'run'] as const)
+        scene.anims.create({ key: `${key}:${a}`, frames: scene.anims.generateFrameNumbers(key, { start: v[a][0], end: v[a][1] }), frameRate: 10, repeat: -1 });
+    }
   } catch { /* pas de pack : placeholders */ }
 }
 
